@@ -28,7 +28,11 @@ Fetch usage from GitHub's documented
 version `2026-03-10`, querying the current year and month. Resolve the
 authenticated username with the same token used by the status line. Sum
 `netAmount` across returned AI-credit usage items; do not infer a balance or
-budget remaining from the result. A successful response with no usage items
+budget remaining from the result. Compact currency formatting omits `.00` for
+whole-dollar amounts and otherwise shows two decimal places. This endpoint
+reports usage billed directly to the user's personal account; it does not
+include Copilot usage billed through an organization or enterprise. A
+successful response with no usage items
 represents `$0 MTD`; missing credentials, insufficient authorization,
 unsupported billing scope, API errors, or malformed data make the segment
 unavailable rather than displaying zero.
@@ -41,9 +45,9 @@ request and pacing behavior unchanged.
 
 ## Documentation and Validation
 
-Update the README to document the new segment, its data source and billing
-scope limitation, the distinction between reported month-to-date spend and a
-live balance, and its position on line 3. Add a representative sample output
+Update the README to document the new segment, that the data source only covers usage
+billed directly to the personal account, the distinction between reported
+month-to-date spend and a live balance, and its position on line 3. Add a representative sample output
 and a manual payload example for the middle-dot normalization.
 
 Validate the new display with a synthetic current-month usage response,
