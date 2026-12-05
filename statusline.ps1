@@ -840,7 +840,24 @@ function Get-ModelDisplayName($payload) {
 # Returns session AI credits from ai_used (rounded to integer), falling back to cost.total_premium_requests.
 function Get-SessionCreditsUsed($payload) {
     if ($payload -and $null -ne $payload.ai_used) {
-        $text = [System.Convert]::ToString($payload.ai_used, [System.Globalization.CultureInfo]::InvariantCulture)
+        $rawAiUsed = $payload.ai_used
+        if ($rawAiUsed -is [System.Management.Automation.PSCustomObject]) {
+            if ($null -ne $rawAiUsed.total_nano_aiu) {
+                $text = [System.Convert]::ToString($rawAiUsed.total_nano_aiu, [System.Globalization.CultureInfo]::InvariantCulture)
+                $nano = 0.0
+                if ([double]::TryParse(
+                        $text,
+                        [System.Globalization.NumberStyles]::Float,
+                        [System.Globalization.CultureInfo]::InvariantCulture,
+                        [ref]$nano)) {
+                    return [int][math]::Round($nano / 1000000000.0, [System.MidpointRounding]::AwayFromZero)
+                }
+            }
+            if ($null -ne $rawAiUsed.formatted) {
+                $rawAiUsed = $rawAiUsed.formatted
+            }
+        }
+        $text = [System.Convert]::ToString($rawAiUsed, [System.Globalization.CultureInfo]::InvariantCulture)
         $number = 0.0
         if ([double]::TryParse(
                 $text,
