@@ -52,8 +52,10 @@ $SessionNameMaxLength = 50
 #   lines_changed      - Lines added / removed this session (+N -N)
 #
 # Line 3 segment names:
-#   premium_requests   - Session/month-used of quota premium requests (credits)
+#   premium_requests   - Session/month-used of quota credits with percentage
 #   quota              - Monthly quota pacing bar
+#   quota_remaining    - Remaining monthly credits
+#   overage            - Overage budget bar and count
 #
 $Line1Layout = @(
     'model'
@@ -75,6 +77,8 @@ $Line2Layout = @(
 $Line3Layout = @(
     'premium_requests'
     'quota'
+    'quota_remaining'
+    'overage'
 )
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -86,7 +90,7 @@ $Line3Layout = @(
 #         (configurable — see $Line1Layout above)
 # LINE 2: cwd path | +lines -lines | session name | repo name | git sync | git detail
 #         (configurable — see $Line2Layout above)
-# LINE 3: session/month-used of quota credits | quota pace
+# LINE 3: session/MTD credits | quota pace | credits left | overage bar
 #         (configurable — see $Line3Layout above)
 #
 # The full stdin payload field reference lives in README.md.
@@ -833,6 +837,22 @@ function Get-ModelDisplayName($payload) {
     return $null
 }
 
+# Returns session AI credits from ai_used (rounded to integer), falling back to cost.total_premium_requests.
+function Get-SessionCreditsUsed($payload) {
+    if ($payload -and $null -ne $payload.ai_used) {
+        $text = [System.Convert]::ToString($payload.ai_used, [System.Globalization.CultureInfo]::InvariantCulture)
+        $number = 0.0
+        if ([double]::TryParse(
+                $text,
+                [System.Globalization.NumberStyles]::Float,
+                [System.Globalization.CultureInfo]::InvariantCulture,
+                [ref]$number)) {
+            return [int][math]::Round($number, [System.MidpointRounding]::AwayFromZero)
+        }
+    }
+    return Get-TotalPremiumRequests $payload
+}
+
 # Returns premium request count from cost.total_premium_requests.
 function Get-TotalPremiumRequests($payload) {
     if ($payload -and $payload.cost) {
@@ -1045,10 +1065,14 @@ function Read-QuotaCache {
         if ($null -eq $obj) { return $null }
         $age = [double]([DateTimeOffset]::UtcNow - [DateTimeOffset]$item.LastWriteTimeUtc).TotalSeconds
         return [PSCustomObject]@{
-            UsedPct      = $obj.UsedPct
-            UsedRequests = $obj.UsedRequests
-            Entitlement  = $obj.Entitlement
-            AgeSeconds   = $age
+            UsedPct            = $obj.UsedPct
+            UsedRequests       = $obj.UsedRequests
+            Entitlement        = $obj.Entitlement
+            Remaining          = $obj.Remaining
+            OverageCount       = $obj.OverageCount
+            OverageEntitlement = $obj.OverageEntitlement
+            OveragePermitted   = $obj.OveragePermitted
+            AgeSeconds         = $age
         }
     } catch {
         return $null
@@ -1065,18 +1089,26 @@ function Write-QuotaCache($quotaData) {
             New-Item -ItemType Directory -Path $directory -Force | Out-Null
         }
         $payload = [PSCustomObject]@{
-            UsedPct      = $quotaData.UsedPct
-            UsedRequests = $quotaData.UsedRequests
-            Entitlement  = $quotaData.Entitlement
+            UsedPct            = $quotaData.UsedPct
+            UsedRequests       = $quotaData.UsedRequests
+            Entitlement        = $quotaData.Entitlement
+            Remaining          = $quotaData.Remaining
+            OverageCount       = $quotaData.OverageCount
+            OverageEntitlement = $quotaData.OverageEntitlement
+            OveragePermitted   = $quotaData.OveragePermitted
         } | ConvertTo-Json -Compress
         Set-Content -LiteralPath $path -Value $payload -Encoding ascii -ErrorAction Stop
     } catch {}
 }
 
 # Hits the Copilot quota API once and returns a PSCustomObject with:
-#   UsedPct      - monthly premium quota consumed as a percentage
-#   UsedRequests - monthly premium requests used (derived from entitlement + remaining %)
-#   Entitlement  - monthly premium request budget
+#   UsedPct            - monthly premium quota consumed as a percentage
+#   UsedRequests       - monthly credits/requests used
+#   Entitlement        - monthly credit/request budget
+#   Remaining          - remaining monthly credits
+#   OverageCount       - overage credits used this period
+#   OverageEntitlement - overage credit budget
+#   OveragePermitted   - whether overage is enabled
 # Returns $null when the token is unavailable or the API call fails.
 function Invoke-CopilotQuotaApi {
     $token = Get-GitHubAccessToken
@@ -1096,14 +1128,34 @@ function Invoke-CopilotQuotaApi {
         $entitlement = if ($null -ne $snap.entitlement -and [double]$snap.entitlement -gt 0) {
             [int]$snap.entitlement
         } else { $null }
-        $usedRequests = if ($null -ne $entitlement) {
+        $usedRequests = if ($null -ne $snap.credits_used) {
+            [int][math]::Round([double]$snap.credits_used, [System.MidpointRounding]::AwayFromZero)
+        } elseif ($null -ne $entitlement) {
             [int][math]::Round($entitlement * (100.0 - $percentRemaining) / 100.0, [System.MidpointRounding]::AwayFromZero)
         } else { $null }
+        $remaining = if ($null -ne $snap.quota_remaining) {
+            [int][math]::Round([double]$snap.quota_remaining, [System.MidpointRounding]::AwayFromZero)
+        } elseif ($null -ne $snap.remaining) {
+            [int][math]::Round([double]$snap.remaining, [System.MidpointRounding]::AwayFromZero)
+        } else { $null }
+        $overageCount = if ($null -ne $snap.overage_count) {
+            [int][math]::Round([double]$snap.overage_count, [System.MidpointRounding]::AwayFromZero)
+        } else { $null }
+        $overageEntitlement = if ($null -ne $snap.overage_entitlement) {
+            [int]$snap.overage_entitlement
+        } else { $null }
+        $overagePermitted = if ($null -ne $snap.overage_permitted) {
+            [bool]$snap.overage_permitted
+        } else { $false }
 
         return [PSCustomObject]@{
-            UsedPct      = $usedPct
-            UsedRequests = $usedRequests
-            Entitlement  = $entitlement
+            UsedPct            = $usedPct
+            UsedRequests       = $usedRequests
+            Entitlement        = $entitlement
+            Remaining          = $remaining
+            OverageCount       = $overageCount
+            OverageEntitlement = $overageEntitlement
+            OveragePermitted   = $overagePermitted
         }
     } catch {}
 
@@ -1140,25 +1192,57 @@ function Get-MonthlyPremiumRequestsSegment($quotaData) {
     return "$($quotaData.UsedRequests) of $($quotaData.Entitlement)"
 }
 
-# Builds the combined premium requests segment: "2/338 of 1500 credits".
-# Left side = this session's premium requests from Copilot CLI payload.
-# Middle = account-wide monthly used premium requests from the live quota API.
-# "of" value = monthly premium request budget from the live quota API.
-# Slash separators use the same dim color as token labels such as "in" and "out".
+# Builds the combined credits segment: "Credits: session 67 | MTD 1667/7000 (24%)".
+# "Credits:" and numbers are white; labels and separators are dim grey.
 function Get-PremiumRequestsSegment($payload, $quotaData) {
-    $sessionRequests = Get-TotalPremiumRequests $payload
+    $sessionCredits = Get-SessionCreditsUsed $payload
     $monthUsed = if ($quotaData) { $quotaData.UsedRequests } else { $null }
     $entitlement = if ($quotaData) { $quotaData.Entitlement } else { $null }
 
-    if ($null -eq $sessionRequests -and $null -eq $monthUsed -and $null -eq $entitlement) {
+    if ($null -eq $sessionCredits -and $null -eq $monthUsed -and $null -eq $entitlement) {
         return $null
     }
 
-    $slash = "$dim/$rst"
-    $sessionText = if ($null -ne $sessionRequests) { "$sessionRequests" } else { "?" }
+    $sessionText = if ($null -ne $sessionCredits) { "$sessionCredits" } else { "?" }
     $monthUsedText = if ($null -ne $monthUsed) { "$monthUsed" } else { "?" }
     $entitlementText = if ($null -ne $entitlement) { "$entitlement" } else { "?" }
-    return "$sessionText$slash$monthUsedText of $entitlementText credits"
+
+    $pctSuffix = ""
+    if ($null -ne $monthUsed -and $null -ne $entitlement -and $entitlement -gt 0) {
+        $pct = [int][math]::Round(([double]$monthUsed / [double]$entitlement) * 100.0, [System.MidpointRounding]::AwayFromZero)
+        $pctSuffix = " $dim($rst$white$pct%$rst$dim)$rst"
+    }
+
+    return "${white}Credits:${rst} ${dim}session${rst} $white$sessionText$rst$segmentSeparator${dim}MTD${rst} $white$monthUsedText$rst$dim/$rst$white$entitlementText$rst$pctSuffix"
+}
+
+# Builds the remaining monthly credits segment: "5333 left".
+function Get-QuotaRemainingSegment($quotaData) {
+    if ($null -eq $quotaData -or $null -eq $quotaData.Remaining) { return $null }
+    return "$white$($quotaData.Remaining)$rst ${dim}left$rst"
+}
+
+# Builds the overage budget bar and count segment: "overage ░░░░░░░░░░ 0/500".
+function Get-OverageSegment($quotaData) {
+    if ($null -eq $quotaData -or -not $quotaData.OveragePermitted -or $null -eq $quotaData.OverageEntitlement -or $quotaData.OverageEntitlement -le 0) {
+        return $null
+    }
+
+    $used = if ($null -ne $quotaData.OverageCount) { [math]::Max(0, [int]$quotaData.OverageCount) } else { 0 }
+    $limit = [int]$quotaData.OverageEntitlement
+    $barWidth = 10
+
+    if ($used -eq 0) {
+        $bar = "$dim$($hatchedChar * $barWidth)$rst"
+        return "${dim}overage$rst $bar $white$used$rst$dim/$rst$white$limit$rst"
+    }
+
+    $pct = [math]::Min(100, [int][math]::Round(([double]$used / [double]$limit) * 100.0, [System.MidpointRounding]::AwayFromZero))
+    $filled = [math]::Min($barWidth, [math]::Max(1, [int][math]::Round(($pct / 100.0) * $barWidth, [System.MidpointRounding]::AwayFromZero)))
+    $empty = $barWidth - $filled
+    $barColor = Get-UsageAnsiColor $pct
+    $bar = "$barColor$($filledChar * $filled)$rst$dim$($hatchedChar * $empty)$rst"
+    return "${dim}overage$rst $bar $white$used$rst$dim/$rst$white$limit$rst $dim($rst$white$pct%$rst$dim)$rst"
 }
 
 # Builds the quota pace segment using a month-length calendar overlay.
@@ -1272,7 +1356,9 @@ foreach ($name in $Line3Layout) { if ($name) { [void]$layoutLookup.Add([string]$
 $quotaData = $null
 if ($layoutLookup.Contains('quota') -or
     $layoutLookup.Contains('premium_requests') -or
-    $layoutLookup.Contains('premium_requests_month')) {
+    $layoutLookup.Contains('premium_requests_month') -or
+    $layoutLookup.Contains('quota_remaining') -or
+    $layoutLookup.Contains('overage')) {
     try { $quotaData = Get-CopilotQuotaData } catch { $quotaData = $null }
 }
 
@@ -1311,6 +1397,8 @@ function Resolve-Segment([string]$name) {
             'premium_requests'       { return Get-PremiumRequestsSegment $contextPayload $quotaData }
             'premium_requests_month' { return Get-MonthlyPremiumRequestsSegment $quotaData }
             'quota'                  { return Get-QuotaPaceSegment $quotaData }
+            'quota_remaining'        { return Get-QuotaRemainingSegment $quotaData }
+            'overage'                { return Get-OverageSegment $quotaData }
             'path'                   { return Get-WorkspaceDisplayPath $contextPayload }
             'session_name'           { return Get-SessionDisplayName $contextPayload }
             'repo_name' {
