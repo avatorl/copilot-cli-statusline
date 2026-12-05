@@ -100,7 +100,7 @@ Rendered example with quota data available:
 ```text
 gpt-5.4 (high) | [context bar] 22% 400K | last in 42K out 3K | in 1.7M out 27K cached 97K | API 12m of 54m
 D:\GITHUB\my-project | +100 -50 | Fix quota bar math | avatorl/copilot-cli-statusline | 🟢 synced | main +1 ~2 ?3
-Credits: session 67 | MTD 1667/7000 (24%) | [quota calendar] 3.2d behind (160 credits) | 5333 left | overage ░░░░░░░░░░ 0/500
+Credits: session 67 | MTD 1667/7000 (24%) | [quota calendar] 3.2d behind (160 credits) | 5333 left | overage ░░ 0/500
 ```
 
 Rendered example when quota lookup is unavailable:
@@ -141,7 +141,7 @@ Credits: session 67 | MTD ?/? | [quota calendar] 15/30
 | **Credits** | `Credits: session N \| MTD used/limit (N%)` | Session AI credits (`ai_used`, rounded, falling back to `cost.total_premium_requests`), monthly `credits_used`, and `entitlement` |
 | **Quota pace** | Whether you are under, on, or over monthly quota pace | Uses a compact month-shaped calendar |
 | **Credits left** | `N left` | Rounded `quota_remaining` from the quota API |
-| **Overage** | `overage [bar] used/limit` | 10-cell bar (`█`/`░`) showing `overage_count` / `overage_entitlement` when overage is permitted |
+| **Overage** | `overage [bar] used/limit` | Calendar-scaled bar (`█`/`░`, sized relative to `entitlement` / days in month) showing `overage_count` / `overage_entitlement` when overage is permitted |
 
 ## Understanding Credit Numbers
 
@@ -251,7 +251,7 @@ You can:
 | `premium_requests_month` | 1 | Monthly premium requests used out of total |
 | `quota` | 3 | Monthly quota pacing indicator |
 | `quota_remaining` | 3 | Remaining monthly credits (`N left`) |
-| `overage` | 3 | 10-cell overage budget bar and `used/limit` count |
+| `overage` | 3 | Calendar-scaled overage budget bar and `used/limit` count |
 | `path` | 2 | Current working directory |
 | `session_name` | 2 | Copilot session name |
 | `repo_name` | 2 | Git remote owner/repo from `origin` |
