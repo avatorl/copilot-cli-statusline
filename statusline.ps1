@@ -1239,7 +1239,7 @@ function Get-QuotaRemainingSegment($quotaData) {
     return "$white$($quotaData.Remaining)$rst ${dim}left$rst"
 }
 
-# Builds the overage budget bar and count segment: "overage ░░░░░░░░░░ 0/500".
+# Builds the overage budget bar and count segment in calendar-day scale: "overage ░░ 0/500".
 function Get-OverageSegment($quotaData) {
     if ($null -eq $quotaData -or -not $quotaData.OveragePermitted -or $null -eq $quotaData.OverageEntitlement -or $quotaData.OverageEntitlement -le 0) {
         return $null
@@ -1247,7 +1247,13 @@ function Get-OverageSegment($quotaData) {
 
     $used = if ($null -ne $quotaData.OverageCount) { [math]::Max(0, [int]$quotaData.OverageCount) } else { 0 }
     $limit = [int]$quotaData.OverageEntitlement
-    $barWidth = 10
+    $barWidth = if ($null -ne $quotaData.Entitlement -and $quotaData.Entitlement -gt 0) {
+        $now = Get-Date
+        $daysInMonth = [DateTime]::DaysInMonth($now.Year, $now.Month)
+        [math]::Max(1, [int][math]::Round(([double]$limit / [double]$quotaData.Entitlement) * $daysInMonth, [System.MidpointRounding]::AwayFromZero))
+    } else {
+        10
+    }
 
     if ($used -eq 0) {
         $bar = "$dim$($hatchedChar * $barWidth)$rst"
@@ -1255,11 +1261,11 @@ function Get-OverageSegment($quotaData) {
     }
 
     $pct = [math]::Min(100, [int][math]::Round(([double]$used / [double]$limit) * 100.0, [System.MidpointRounding]::AwayFromZero))
-    $filled = [math]::Min($barWidth, [math]::Max(1, [int][math]::Round(($pct / 100.0) * $barWidth, [System.MidpointRounding]::AwayFromZero)))
+    $filled = [math]::Min($barWidth, [math]::Max(1, [int][math]::Round(([double]$used / [double]$limit) * $barWidth, [System.MidpointRounding]::AwayFromZero)))
     $empty = $barWidth - $filled
     $barColor = Get-UsageAnsiColor $pct
     $bar = "$barColor$($filledChar * $filled)$rst$dim$($hatchedChar * $empty)$rst"
-    return "${dim}overage$rst $bar $white$used$rst$dim/$rst$white$limit$rst $dim($rst$white$pct%$rst$dim)$rst"
+    return "${dim}overage$rst $bar $white$used$rst$dim/$rst$white$limit$rst"
 }
 
 # Builds the quota pace segment using a month-length calendar overlay.
