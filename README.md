@@ -279,7 +279,7 @@ There is no automated test suite. Test by piping sample payloads into `statuslin
 
 ```powershell
 # Full payload
-'{"cwd":"D:\\TEST","session_name":"Fix quota bar math","model":{"id":"gpt-5.4","display_name":"gpt-5.4 (high)"},"workspace":{"current_dir":"D:\\TEST"},"cost":{"total_duration_ms":3241747,"total_lines_added":100,"total_lines_removed":50,"total_premium_requests":5},"context_window":{"total_input_tokens":1744196,"total_output_tokens":26870,"total_cache_read_tokens":85000,"total_cache_write_tokens":12000,"total_reasoning_tokens":4200,"context_window_size":400000,"used_percentage":22}}' | pwsh -NoProfile -File .\statusline.ps1
+'{"cwd":"D:\\TEST","session_name":"Fix quota bar math","model":{"id":"gpt-5.4","display_name":"gpt-5.4 (high)"},"workspace":{"current_dir":"D:\\TEST"},"ai_used":{"total_nano_aiu":66660000000,"formatted":"66.66"},"cost":{"total_duration_ms":3241747,"total_lines_added":100,"total_lines_removed":50,"total_premium_requests":5},"context_window":{"total_input_tokens":1744196,"total_output_tokens":26870,"total_cache_read_tokens":85000,"total_cache_write_tokens":12000,"total_reasoning_tokens":4200,"context_window_size":400000,"used_percentage":22}}' | pwsh -NoProfile -File .\statusline.ps1
 
 # Long session name (dynamically fits the remaining columns and truncates with … when needed)
 '{"session_name":"123456789012345678901234567890123456789012345678901","context_window":{"context_window_size":400000,"used_percentage":0}}' | pwsh -NoProfile -File .\statusline.ps1
@@ -397,7 +397,14 @@ Copilot CLI sends a JSON payload to stdin on each refresh. Two payload shapes ar
 | `cost.total_lines_added` | `int` | ✅ | Total lines added in this session |
 | `cost.total_lines_removed` | `int` | ✅ | Total lines removed in this session |
 | `cost.total_duration_ms` | `int` | ✅ | Total session wall-clock time in milliseconds |
-| `cost.total_premium_requests` | `int` | ✅ | Premium request count for this session |
+| `cost.total_premium_requests` | `int` | ✅ | Fallback session count when `ai_used` is absent |
+
+### `ai_used`
+
+| Field | Type | Used now | Meaning |
+|-------|------|----------|---------|
+| `ai_used.total_nano_aiu` | `number` | ✅ | Session AI credits in nano-AIU (`10^9` = `1` credit), rounded to an integer |
+| `ai_used.formatted` | `string` | ✅ | Formatted session AI credits fallback when `total_nano_aiu` is absent |
 
 ### `context_window`
 
