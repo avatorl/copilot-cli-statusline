@@ -837,7 +837,7 @@ function Get-ModelDisplayName($payload) {
     return $null
 }
 
-# Returns session AI credits from ai_used (rounded to integer), falling back to cost.total_premium_requests.
+# Returns session AI credits from ai_used (rounded to integer).
 function Get-SessionCreditsUsed($payload) {
     if ($payload -and $null -ne $payload.ai_used) {
         $rawAiUsed = $payload.ai_used
@@ -866,15 +866,6 @@ function Get-SessionCreditsUsed($payload) {
                 [ref]$number)) {
             return [int][math]::Round($number, [System.MidpointRounding]::AwayFromZero)
         }
-    }
-    return Get-TotalPremiumRequests $payload
-}
-
-# Returns premium request count from cost.total_premium_requests.
-function Get-TotalPremiumRequests($payload) {
-    if ($payload -and $payload.cost) {
-        $requests = ConvertTo-NullableInt $payload.cost.total_premium_requests
-        if ($null -ne $requests) { return $requests }
     }
     return $null
 }
