@@ -1239,7 +1239,7 @@ function Get-QuotaRemainingSegment($quotaData) {
     return "$white$($quotaData.Remaining)$rst ${dim}left$rst"
 }
 
-# Builds the overage budget bar and count segment in calendar-day scale: "overage ░░ 0/500".
+# Builds the overage budget bar and count segment in calendar-day scale: "overage ░░ 0/500 (0%)".
 function Get-OverageSegment($quotaData) {
     if ($null -eq $quotaData -or -not $quotaData.OveragePermitted -or $null -eq $quotaData.OverageEntitlement -or $quotaData.OverageEntitlement -le 0) {
         return $null
