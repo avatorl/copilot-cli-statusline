@@ -35,7 +35,8 @@ include Copilot usage billed through an organization or enterprise. A
 successful response with no usage items
 represents `$0 MTD`; missing credentials, insufficient authorization,
 unsupported billing scope, API errors, or malformed data make the segment
-unavailable rather than displaying zero.
+unavailable rather than displaying zero when no cached value exists. If a
+stale cached value exists, display that value after a refresh failure.
 
 Cache billing usage separately from quota data using the existing status-line
 state directory and cache duration. Use stale cached data if refresh fails,
