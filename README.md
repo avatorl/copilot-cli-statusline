@@ -7,12 +7,11 @@ A Windows PowerShell status line for [GitHub Copilot CLI](https://docs.github.co
 - how many **tokens** the last call used, and the running totals
 - how long your Copilot **API time** and session have been
 - how many **premium requests** you've used this session and this month
-- your current-month **personal AI-credit spend** when GitHub billing data is available
 - whether you are **ahead of or behind** your monthly quota pace
 - your current **folder**, Copilot **session name**, **git repo**, **sync state**, and **branch details**
 - how many **lines** Copilot has added and removed this session
 
-The script reads a small JSON payload that Copilot CLI pipes in on every refresh, optionally calls GitHub's quota and personal billing APIs for monthly numbers, and prints up to three colored lines. No third-party PowerShell modules are required.
+The script reads a small JSON payload that Copilot CLI pipes in on every refresh, optionally calls the Copilot quota API for monthly numbers, and prints up to three colored lines. No third-party PowerShell modules are required.
 
 ![Windows](https://img.shields.io/badge/platform-Windows-blue)
 ![PowerShell 7+](https://img.shields.io/badge/PowerShell-7%2B-5391FE)
@@ -24,11 +23,11 @@ The script reads a small JSON payload that Copilot CLI pipes in on every refresh
 
 This is a status-line script — it must never break your terminal. The script is built so that:
 
-- Every risky step (stdin read, JSON parse, GitHub APIs, git commands, individual segment builders) is wrapped in its own error handler.
+- Every risky step (stdin read, JSON parse, quota API, git commands, individual segment builders) is wrapped in its own error handler.
 - If one segment fails for any reason, only that segment is hidden; all the other segments still render.
 - Non-terminating errors and warnings are silenced, so nothing leaks to stderr.
-- If the whole payload is missing, invalid, or not JSON at all, the script still produces what it can from GitHub APIs and local git state.
-- Quota and billing API responses are cached on disk, so slow or unreachable APIs do not block every refresh. If an API is down, the script falls back to its last known value.
+- If the whole payload is missing, invalid, or not JSON at all, the script still produces what it can from the quota API and local git state.
+- Quota API responses are cached on disk, so a slow or unreachable API does not slow down rendering. If the API is down, the script falls back to the last known value.
 
 ## Quick Start
 
@@ -93,7 +92,7 @@ Typical layout using segment names:
 ```text
 Line 1: model | context_bar | last_call_tokens | tokens | duration
 Line 2: path | lines_changed | session_name | repo_name | git_sync | git_detail
-Line 3: premium_requests | billing_usage | quota
+Line 3: premium_requests | quota
 ```
 
 Rendered example with quota data available:
@@ -101,10 +100,10 @@ Rendered example with quota data available:
 ```text
 gpt-5.4 (high) | [context bar] 22% 400K | last in 42K out 3K | in 1.7M out 27K cached 97K | API 12m of 54m
 D:\GITHUB\my-project | +100 -50 | Fix quota bar math | avatorl/copilot-cli-statusline | 🟢 synced | main +1 ~2 ?3
-5/342 of 1500 credits | $1 MTD | [quota calendar] 3.2d behind (160 credits)
+5/342 of 1500 credits | [quota calendar] 3.2d behind (160 credits)
 ```
 
-Rendered example when quota and billing lookups are unavailable:
+Rendered example when quota lookup is unavailable:
 
 ```text
 gpt-5.4 (high) | [context bar] 22% 400K | last in 42K out 3K | in 1.7M out 27K cached 97K | API 12m of 54m
@@ -135,15 +134,12 @@ D:\GITHUB\my-project | +100 -50 | Fix quota bar math | avatorl/copilot-cli-statu
 | **Git sync** | Whether the current branch matches its local tracking ref and whether the working tree is dirty | Rendered as its own segment using the same `|` separator as the rest of the line; a green `🟢 synced` means fully synced and clean, while a dim `⚪` plus `synced dirty`, `ahead N`, `behind N`, `diverged A/B`, or `no upstream` means the repo is not in the fully synced/clean state. Status labels use the normal value text color so they match adjacent values such as `repo_name`, except for the fully synced/clean state where `synced` is also green. Hidden outside git repos. Tracking refs refresh in the background when stale, so the status line does not pause on network calls |
 | **Git detail** | Current branch plus local change counts | Shows branch name and any conflict/staged/unstaged/untracked counts, for example `main !1 +1 ~2 ?3` where `!` = conflicts, `+` = staged, `~` = unstaged, and `?` = untracked |
 
-### Line 3: quota and billing overview
+### Line 3: quota overview
 
 | Segment | Meaning | Notes |
 |---------|---------|-------|
 | **Premium requests** | `session/month-used of quota credits` | Session count, monthly used count, and monthly quota in one compact segment |
-| **Billing usage** | Current-month personal AI-credit spend (for example, `$1 MTD`) | Uses GitHub's billing usage report; omitted when unavailable and not a live balance |
 | **Quota pace** | Whether you are under, on, or over monthly quota pace | Uses a compact month-shaped calendar |
-
-`billing_usage` is separate from the premium-request quota: it shows reported dollar spend only, without repeating a credit count.
 
 ## Understanding Premium Request Numbers
 
@@ -216,7 +212,6 @@ $Line2Layout = @(
 
 $Line3Layout = @(
     'premium_requests'
-    'billing_usage'
     'quota'
 )
 ```
@@ -233,8 +228,8 @@ $DurationFallbackMode = 'show-available'
 
 - `GitFetchRefreshSeconds` = how often `git_sync` may refresh tracking refs for a repo
 - `GitFetchLockTimeoutSeconds` = when to treat an old background-fetch lock as stale
-- `QuotaCacheSeconds` = how long the on-disk quota and billing caches stay fresh; within this window the script skips their API calls
-- `QuotaApiTimeoutSeconds` = request timeout for each live quota or billing API request; on failure the script falls back to cached data when available
+- `QuotaCacheSeconds` = how long the on-disk quota cache stays fresh; within this window the script does not call the quota API at all
+- `QuotaApiTimeoutSeconds` = request timeout for the live quota API call; on failure the script falls back to the cached value when available
 - `DurationFallbackMode` = `show-available` to show API-only or total-only values, or `require-both` to hide `duration` unless both exist
 
 You can:
@@ -254,7 +249,6 @@ You can:
 | `tokens` | 1 | Input, output, cached, and reasoning token totals (reasoning hidden when 0) |
 | `duration` | 1 | `API X of Y` duration display, with configurable fallback behavior |
 | `premium_requests` | 3 | Session/month-used of quota premium requests |
-| `billing_usage` | 3 | Current-month personal Copilot AI-credit spend (dollars only) |
 | `premium_requests_month` | 1 | Monthly premium requests used out of total |
 | `quota` | 3 | Monthly quota pacing indicator |
 | `path` | 2 | Current working directory |
@@ -264,7 +258,7 @@ You can:
 | `git_detail` | 2 | Branch plus compact conflict/staged/unstaged/untracked counts such as `main +1 ~2 ?3` |
 | `lines_changed` | 2 | Added and removed lines |
 
-If `premium_requests`, `premium_requests_month`, and `quota` are all removed from every layout, the script skips the quota API call entirely. The billing usage lookup is skipped when `billing_usage` is removed from every layout.
+If `premium_requests`, `premium_requests_month`, and `quota` are all removed from every layout, the script skips the quota API call entirely.
 
 ## Color Rules
 
@@ -302,9 +296,9 @@ echo $null | pwsh -NoProfile -File .\statusline.ps1
 
 For session-name fitting, run the long-name sample in a narrow terminal and then in a wide terminal. Confirm that the name is shorter in the narrow terminal, grows in the wide terminal, and does not split combined characters, CJK text, or emoji. Piped/noninteractive runs use the 50-text-element fallback when terminal width is unavailable.
 
-**Important:** those sample JSON payloads only control the session-side values. If the script can reach GitHub's APIs, monthly quota and personal billing values still reflect your real account.
+**Important:** those sample JSON payloads only control the session-side values. If the script can reach the quota API, the monthly premium-request count and quota pace still reflect your real account.
 
-## How Quota and Billing Lookups Work
+## How Quota Lookup Works
 
 Quota-based segments use `https://api.github.com/copilot_internal/user`.
 
@@ -321,10 +315,6 @@ Notes:
 - Quota lookup is optional. The rest of the status line still works without it.
 - Quota-based segments can still render even when the session payload is minimal or empty, because they come from the live quota API.
 - Quota responses are cached on disk at `%LOCALAPPDATA%\copilot-cli-statusline\quota\quota.json` for `QuotaCacheSeconds` seconds (default 120). Fresh cache hits skip the network call entirely, so the status line stays fast. If a live call fails, the script falls back to the last cached value.
-- `billing_usage` uses GitHub's documented [`GET /users/{username}/settings/billing/ai_credit/usage`](https://docs.github.com/en/rest/billing/usage?apiVersion=2026-03-10) endpoint with API version `2026-03-10`. It reports current-month usage billed directly to the authenticated user's personal account; organization- or enterprise-billed Copilot usage is not included.
-- The billing usage endpoint requires an authenticated token with access to the user's billing usage. A missing token, insufficient access, unsupported billing scope, or API failure omits the segment when there is no cached value.
-- Billing responses are cached separately at `%LOCALAPPDATA%\copilot-cli-statusline\billing\usage.json` for `QuotaCacheSeconds` seconds. A stale value is used if refresh fails; a successful response with no usage items displays `$0 MTD`.
-- `$1 MTD` is the summed `netAmount` for AI-credit usage after discounts. It is reported spend, not a balance, remaining budget, or the premium-request count shown by `premium_requests`.
 - `repo_name` is resolved locally with `git remote get-url origin`, using `workspace.current_dir` when available.
 - `git_sync` is resolved with `git status --porcelain=2 --branch`, using `workspace.current_dir` when available.
 - When `git_sync` is enabled and the repo has an upstream, the script may start a detached `git fetch --quiet --no-tags --prune` when cached tracking refs are stale. The current render still uses local data immediately.
@@ -440,7 +430,6 @@ Copilot CLI sends a JSON payload to stdin on each refresh. Two payload shapes ar
 |--------|----------|---------|
 | `quota_snapshots.premium_interactions.percent_remaining` | ✅ | Remaining premium quota percentage |
 | `quota_snapshots.premium_interactions.entitlement` | ✅ | Monthly premium request budget used for monthly totals and pace hints |
-| `/users/{username}/settings/billing/ai_credit/usage` `usageItems[].netAmount` | ✅ | Current-month personal AI-credit spend after discounts |
 
 ## License
 

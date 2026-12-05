@@ -19,8 +19,8 @@ $DebugLog = $false
 $GitFetchRefreshSeconds = 300
 $GitFetchLockTimeoutSeconds = 600
 #
-# Quota and billing API cache config:
-#   GitHub API responses are cached on disk so the status line does not
+# Quota API cache config:
+#   Copilot quota API responses are cached on disk so the status line does not
 #   block on a network call every refresh. Rendering always uses the cached
 #   value when it exists; a stale cache is still used if the live call fails.
 $QuotaCacheSeconds = 120
@@ -53,7 +53,6 @@ $SessionNameMaxLength = 50
 #
 # Line 3 segment names:
 #   premium_requests   - Session/month-used of quota premium requests (credits)
-#   billing_usage      - Current-month personal Copilot AI-credit spend
 #   quota              - Monthly quota pacing bar
 #
 $Line1Layout = @(
@@ -75,7 +74,6 @@ $Line2Layout = @(
 
 $Line3Layout = @(
     'premium_requests'
-    'billing_usage'
     'quota'
 )
 # ─────────────────────────────────────────────────────────────────────────────
@@ -88,14 +86,16 @@ $Line3Layout = @(
 #         (configurable — see $Line1Layout above)
 # LINE 2: cwd path | +lines -lines | session name | repo name | git sync | git detail
 #         (configurable — see $Line2Layout above)
-# LINE 3: session/month-used of quota credits | personal AI-credit spend | quota pace
+# LINE 3: session/month-used of quota credits | quota pace
 #         (configurable — see $Line3Layout above)
 #
 # The full stdin payload field reference lives in README.md.
 
 # ─── UTF-8 Encoding ──────────────────────────────────────────────────────────
-# Force UTF-8 so the status line runner preserves block characters and emoji.
+# Force UTF-8 for both stdin and stdout so block characters, emoji, and
+# model-name separators decode and render correctly.
 $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+[Console]::InputEncoding  = $utf8NoBom
 [Console]::OutputEncoding = $utf8NoBom
 $OutputEncoding = $utf8NoBom
 
@@ -144,10 +144,15 @@ $stdinLogPath = Join-Path $scriptDirectory "statusline.stdin.log"
 # UTILITY FUNCTIONS
 # ═════════════════════════════════════════════════════════════════════════════
 
-# Reads all redirected stdin; returns $null when run directly (no pipe).
+# Reads all redirected stdin as UTF-8; returns $null when run directly (no pipe).
 function Get-OptionalStdin {
     if ([Console]::IsInputRedirected) {
-        try { return [Console]::In.ReadToEnd() } catch { return $null }
+        try {
+            $reader = [System.IO.StreamReader]::new([Console]::OpenStandardInput(), $script:utf8NoBom)
+            try { return $reader.ReadToEnd() } finally { $reader.Dispose() }
+        } catch {
+            return $null
+        }
     }
     return $null
 }
@@ -1028,95 +1033,6 @@ function Get-QuotaCachePath {
     return (Join-Path (Get-StatuslineStateRoot) 'quota\quota.json')
 }
 
-# Path to the on-disk Copilot billing usage cache.
-function Get-BillingUsageCachePath {
-    return (Join-Path (Get-StatuslineStateRoot) 'billing\usage.json')
-}
-
-# Converts a JSON number or numeric string to a decimal without locale-dependent parsing.
-function ConvertTo-NullableDecimal($value) {
-    if ($null -eq $value) { return $null }
-    $text = [System.Convert]::ToString($value, [System.Globalization.CultureInfo]::InvariantCulture)
-    $number = [decimal]0
-    if ([decimal]::TryParse(
-            $text,
-            [System.Globalization.NumberStyles]::Float,
-            [System.Globalization.CultureInfo]::InvariantCulture,
-            [ref]$number)) {
-        return $number
-    }
-    return $null
-}
-
-# Sums netAmount for the current period. Missing or malformed usage data is unavailable,
-# while a successful response with an empty usageItems array is a valid zero.
-function ConvertFrom-CopilotBillingUsageResponse($response, $year, $month) {
-    if ($null -eq $response) { return $null }
-    $itemsProperty = $response.PSObject.Properties['usageItems']
-    if ($null -eq $itemsProperty) { return $null }
-
-    $total = [decimal]0
-    foreach ($item in @($itemsProperty.Value)) {
-        if ($null -eq $item) { return $null }
-        $amountProperty = $item.PSObject.Properties['netAmount']
-        if ($null -eq $amountProperty) { return $null }
-        $amount = ConvertTo-NullableDecimal $amountProperty.Value
-        if ($null -eq $amount) { return $null }
-        $total += $amount
-    }
-
-    return [PSCustomObject]@{
-        NetAmount = $total
-        Year      = [int]$year
-        Month     = [int]$month
-    }
-}
-
-# Reads cached usage for the requested month and returns its age with the aggregate amount.
-function Read-BillingUsageCache($year, $month) {
-    $path = Get-BillingUsageCachePath
-    if (-not (Test-Path -LiteralPath $path)) { return $null }
-    try {
-        $item = Get-Item -LiteralPath $path -ErrorAction Stop
-        $obj = Get-Content -LiteralPath $path -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
-        if ($null -eq $obj -or $obj.Year -ne $year -or $obj.Month -ne $month) { return $null }
-
-        $usageItemsProperty = $obj.PSObject.Properties['UsageItems']
-        if ($null -eq $usageItemsProperty) { return $null }
-        $cachedResponse = [PSCustomObject]@{ usageItems = $usageItemsProperty.Value }
-        $usageData = ConvertFrom-CopilotBillingUsageResponse $cachedResponse $year $month
-        if ($null -eq $usageData) { return $null }
-
-        $age = [double]([DateTimeOffset]::UtcNow - [DateTimeOffset]$item.LastWriteTimeUtc).TotalSeconds
-        return [PSCustomObject]@{
-            NetAmount  = $usageData.NetAmount
-            Year       = $usageData.Year
-            Month      = $usageData.Month
-            AgeSeconds = $age
-        }
-    } catch {
-        return $null
-    }
-}
-
-# Writes only the response usage items and billing period; tokens are never cached.
-function Write-BillingUsageCache($response, $year, $month) {
-    if ($null -eq $response -or $null -eq $response.PSObject.Properties['usageItems']) { return }
-    $path = Get-BillingUsageCachePath
-    try {
-        $directory = Split-Path -Parent $path
-        if (-not (Test-Path -LiteralPath $directory)) {
-            New-Item -ItemType Directory -Path $directory -Force | Out-Null
-        }
-        $payload = [PSCustomObject]@{
-            Year       = [int]$year
-            Month      = [int]$month
-            UsageItems = @($response.usageItems)
-        } | ConvertTo-Json -Depth 10 -Compress
-        Set-Content -LiteralPath $path -Value $payload -Encoding ascii -ErrorAction Stop
-    } catch {}
-}
-
 # Reads the cached quota data from disk. Returns a PSCustomObject with an extra
 # AgeSeconds field, or $null when the cache is missing or unreadable.
 function Read-QuotaCache {
@@ -1212,71 +1128,6 @@ function Get-CopilotQuotaData {
 
     # API failed: fall back to stale cache if we have one.
     return $cached
-}
-
-# Fetches this account's personal Copilot AI-credit usage for the current month.
-# Returns $null when credentials, authorization, or the API response is unavailable.
-function Invoke-CopilotBillingUsageApi($year, $month) {
-    $token = Get-GitHubAccessToken
-    if (-not $token) { return $null }
-
-    $headers = @{
-        "Authorization"        = "Bearer $token"
-        "Accept"               = "application/vnd.github+json"
-        "X-GitHub-Api-Version" = "2026-03-10"
-    }
-    try {
-        $user = Invoke-RestMethod -Uri "https://api.github.com/user" `
-            -Headers $headers -TimeoutSec $script:QuotaApiTimeoutSeconds -ErrorAction Stop
-        if ([string]::IsNullOrWhiteSpace([string]$user.login)) { return $null }
-        $username = [uri]::EscapeDataString([string]$user.login)
-        $uri = "https://api.github.com/users/$username/settings/billing/ai_credit/usage?year=$year&month=$month"
-        $response = Invoke-RestMethod -Uri $uri `
-            -Headers $headers -TimeoutSec $script:QuotaApiTimeoutSeconds -ErrorAction Stop
-        $usageData = ConvertFrom-CopilotBillingUsageResponse $response $year $month
-        if ($null -eq $usageData) { return $null }
-        return [PSCustomObject]@{
-            NetAmount  = $usageData.NetAmount
-            Year       = $usageData.Year
-            Month      = $usageData.Month
-            UsageItems = @($response.usageItems)
-        }
-    } catch {
-        return $null
-    }
-}
-
-# Uses fresh cached usage when possible; on refresh failure, keeps a stale value for the month.
-function Get-CopilotBillingUsageData {
-    $now = [DateTimeOffset]::Now
-    $cached = Read-BillingUsageCache $now.Year $now.Month
-    if ($null -ne $cached -and $cached.AgeSeconds -lt $script:QuotaCacheSeconds) {
-        return $cached
-    }
-
-    $fresh = Invoke-CopilotBillingUsageApi $now.Year $now.Month
-    if ($null -ne $fresh) {
-        Write-BillingUsageCache $fresh $now.Year $now.Month
-        return $fresh
-    }
-
-    return $cached
-}
-
-# Builds the month-to-date personal AI-credit spend segment, without repeating credits.
-function Get-BillingUsageSegment($billingUsageData) {
-    if ($null -eq $billingUsageData -or $null -eq $billingUsageData.NetAmount) { return $null }
-
-    $amount = [decimal]::Round(
-        [decimal]$billingUsageData.NetAmount,
-        2,
-        [System.MidpointRounding]::AwayFromZero)
-    if ($amount -eq [decimal]::Truncate($amount)) {
-        $amountText = $amount.ToString('0', [System.Globalization.CultureInfo]::InvariantCulture)
-    } else {
-        $amountText = $amount.ToString('0.00', [System.Globalization.CultureInfo]::InvariantCulture)
-    }
-    return ('$' + $amountText + ' MTD')
 }
 
 # Builds the monthly premium requests segment: "123 of 1500".
@@ -1425,11 +1276,6 @@ if ($layoutLookup.Contains('quota') -or
     try { $quotaData = Get-CopilotQuotaData } catch { $quotaData = $null }
 }
 
-$billingUsageData = $null
-if ($layoutLookup.Contains('billing_usage')) {
-    try { $billingUsageData = Get-CopilotBillingUsageData } catch { $billingUsageData = $null }
-}
-
 # ─── Fetch local git data once (skipped if git-based segments are not in any layout) ──
 $gitSnapshot = $null
 if ($layoutLookup.Contains('git_sync') -or
@@ -1464,7 +1310,6 @@ function Resolve-Segment([string]$name) {
             'duration'               { return Get-TotalDurationDisplay $contextPayload }
             'premium_requests'       { return Get-PremiumRequestsSegment $contextPayload $quotaData }
             'premium_requests_month' { return Get-MonthlyPremiumRequestsSegment $quotaData }
-            'billing_usage'          { return Get-BillingUsageSegment $billingUsageData }
             'quota'                  { return Get-QuotaPaceSegment $quotaData }
             'path'                   { return Get-WorkspaceDisplayPath $contextPayload }
             'session_name'           { return Get-SessionDisplayName $contextPayload }
