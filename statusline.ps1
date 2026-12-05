@@ -1255,17 +1255,19 @@ function Get-OverageSegment($quotaData) {
         10
     }
 
+    $pct = [math]::Min(100, [int][math]::Round(([double]$used / [double]$limit) * 100.0, [System.MidpointRounding]::AwayFromZero))
+    $pctSuffix = " $dim($rst$white$pct%$rst$dim)$rst"
+
     if ($used -eq 0) {
         $bar = "$dim$($hatchedChar * $barWidth)$rst"
-        return "${dim}overage$rst $bar $white$used$rst$dim/$rst$white$limit$rst"
+        return "${dim}overage$rst $bar $white$used$rst$dim/$rst$white$limit$rst$pctSuffix"
     }
 
-    $pct = [math]::Min(100, [int][math]::Round(([double]$used / [double]$limit) * 100.0, [System.MidpointRounding]::AwayFromZero))
     $filled = [math]::Min($barWidth, [math]::Max(1, [int][math]::Round(([double]$used / [double]$limit) * $barWidth, [System.MidpointRounding]::AwayFromZero)))
     $empty = $barWidth - $filled
     $barColor = Get-UsageAnsiColor $pct
     $bar = "$barColor$($filledChar * $filled)$rst$dim$($hatchedChar * $empty)$rst"
-    return "${dim}overage$rst $bar $white$used$rst$dim/$rst$white$limit$rst"
+    return "${dim}overage$rst $bar $white$used$rst$dim/$rst$white$limit$rst$pctSuffix"
 }
 
 # Builds the quota pace segment using a month-length calendar overlay.
