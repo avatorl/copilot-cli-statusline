@@ -92,7 +92,7 @@ Typical layout using segment names:
 ```text
 Line 1: model | context_bar | last_call_tokens | tokens | duration
 Line 2: path | lines_changed | session_name | repo_name | git_sync | git_detail
-Line 3: premium_requests | quota
+Line 3: premium_requests | quota | quota_remaining | overage
 ```
 
 Rendered example with quota data available:
@@ -100,7 +100,7 @@ Rendered example with quota data available:
 ```text
 gpt-5.4 (high) | [context bar] 22% 400K | last in 42K out 3K | in 1.7M out 27K cached 97K | API 12m of 54m
 D:\GITHUB\my-project | +100 -50 | Fix quota bar math | avatorl/copilot-cli-statusline | 🟢 synced | main +1 ~2 ?3
-5/342 of 1500 credits | [quota calendar] 3.2d behind (160 credits)
+Credits: session 67 | MTD 1667/7000 (24%) | [quota calendar] 3.2d behind (160 credits) | 5333 left | overage ░░░░░░░░░░ 0/500
 ```
 
 Rendered example when quota lookup is unavailable:
@@ -108,7 +108,7 @@ Rendered example when quota lookup is unavailable:
 ```text
 gpt-5.4 (high) | [context bar] 22% 400K | last in 42K out 3K | in 1.7M out 27K cached 97K | API 12m of 54m
 D:\GITHUB\my-project | +100 -50 | Fix quota bar math | avatorl/copilot-cli-statusline | 🟢 synced | main
-5/? of ? credits | [quota calendar] 15/30
+Credits: session 67 | MTD ?/? | [quota calendar] 15/30
 ```
 
 **Note:** bracketed labels such as `[context bar]` and `[quota calendar]` are readable stand-ins for the real Unicode/ANSI chart output used by the script.
@@ -138,25 +138,22 @@ D:\GITHUB\my-project | +100 -50 | Fix quota bar math | avatorl/copilot-cli-statu
 
 | Segment | Meaning | Notes |
 |---------|---------|-------|
-| **Premium requests** | `session/month-used of quota credits` | Session count, monthly used count, and monthly quota in one compact segment |
+| **Credits** | `Credits: session N \| MTD used/limit (N%)` | Session AI credits (`ai_used`, rounded, falling back to `cost.total_premium_requests`), monthly `credits_used`, and `entitlement` |
 | **Quota pace** | Whether you are under, on, or over monthly quota pace | Uses a compact month-shaped calendar |
+| **Credits left** | `N left` | Rounded `quota_remaining` from the quota API |
+| **Overage** | `overage [bar] used/limit` | 10-cell bar (`█`/`░`) showing `overage_count` / `overage_entitlement` when overage is permitted |
 
-## Understanding Premium Request Numbers
+## Understanding Credit Numbers
 
-The premium request display is the easiest part to misread:
-
-- `5/342 of 1500 credits` means **5 premium requests in this session**, **342 used this month**, and **1500 available for the month**
-- The **left** number comes from the Copilot CLI session payload: `cost.total_premium_requests`
-- The **middle** number comes from the live GitHub Copilot quota API and shows monthly used requests
-- The **`of`** number comes from the same quota API and shows the monthly entitlement
-
-That means the session count and monthly values can move independently.
+- `Credits: session 67 | MTD 1667/7000 (24%)` means **67 credits in this session**, **1667 used this month**, and **7000 available for the month (24%)**
+- The **session** number comes from Copilot CLI's `ai_used` payload field (rounded to an integer), falling back to `cost.total_premium_requests`
+- The **MTD** numbers come from the live GitHub Copilot quota API (`credits_used` and `entitlement`)
 
 Examples:
 
-- `5/342 of 1500 credits` — all values are available
-- `5/? of ? credits` — session count is available, monthly quota lookup failed
-- `?/342 of 1500 credits` — session payload does not include the session count yet, but quota lookup succeeded
+- `Credits: session 67 | MTD 1667/7000 (24%)` — all values are available
+- `Credits: session 67 | MTD ?/?` — session count is available, monthly quota lookup failed
+- `Credits: session ? | MTD 1667/7000 (24%)` — session payload does not include the session count yet, but quota lookup succeeded
 
 ## Understanding the Quota Pace Bar
 
@@ -213,6 +210,8 @@ $Line2Layout = @(
 $Line3Layout = @(
     'premium_requests'
     'quota'
+    'quota_remaining'
+    'overage'
 )
 ```
 
@@ -248,9 +247,11 @@ You can:
 | `last_call_tokens` | 1 | Input and output token totals for the most recent call |
 | `tokens` | 1 | Input, output, cached, and reasoning token totals (reasoning hidden when 0) |
 | `duration` | 1 | `API X of Y` duration display, with configurable fallback behavior |
-| `premium_requests` | 3 | Session/month-used of quota premium requests |
+| `premium_requests` | 3 | `Credits: session N \| MTD used/limit (N%)` |
 | `premium_requests_month` | 1 | Monthly premium requests used out of total |
 | `quota` | 3 | Monthly quota pacing indicator |
+| `quota_remaining` | 3 | Remaining monthly credits (`N left`) |
+| `overage` | 3 | 10-cell overage budget bar and `used/limit` count |
 | `path` | 2 | Current working directory |
 | `session_name` | 2 | Copilot session name |
 | `repo_name` | 2 | Git remote owner/repo from `origin` |
@@ -258,7 +259,7 @@ You can:
 | `git_detail` | 2 | Branch plus compact conflict/staged/unstaged/untracked counts such as `main +1 ~2 ?3` |
 | `lines_changed` | 2 | Added and removed lines |
 
-If `premium_requests`, `premium_requests_month`, and `quota` are all removed from every layout, the script skips the quota API call entirely.
+If `premium_requests`, `premium_requests_month`, `quota`, `quota_remaining`, and `overage` are all removed from every layout, the script skips the quota API call entirely.
 
 ## Color Rules
 
@@ -429,7 +430,12 @@ Copilot CLI sends a JSON payload to stdin on each refresh. Two payload shapes ar
 | Source | Used now | Meaning |
 |--------|----------|---------|
 | `quota_snapshots.premium_interactions.percent_remaining` | ✅ | Remaining premium quota percentage |
-| `quota_snapshots.premium_interactions.entitlement` | ✅ | Monthly premium request budget used for monthly totals and pace hints |
+| `quota_snapshots.premium_interactions.entitlement` | ✅ | Monthly credit/request budget used for monthly totals and pace hints |
+| `quota_snapshots.premium_interactions.credits_used` | ✅ | Exact monthly credits used |
+| `quota_snapshots.premium_interactions.quota_remaining` | ✅ | Remaining monthly credits |
+| `quota_snapshots.premium_interactions.overage_count` | ✅ | Overage credits used |
+| `quota_snapshots.premium_interactions.overage_entitlement` | ✅ | Overage credit budget |
+| `quota_snapshots.premium_interactions.overage_permitted` | ✅ | Whether overage is enabled |
 
 ## License
 
