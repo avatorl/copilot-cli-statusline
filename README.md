@@ -138,7 +138,7 @@ Credits: session 67 | MTD ?/? | [quota calendar] 15/30
 
 | Segment | Meaning | Notes |
 |---------|---------|-------|
-| **Credits** | `Credits: session N \| MTD used/limit (N%)` | Session AI credits (`ai_used`, rounded, falling back to `cost.total_premium_requests`), monthly `credits_used`, and `entitlement` |
+| **Credits** | `Credits: session N \| MTD used/limit (N%)` | Session AI credits (`ai_used`, rounded), monthly `credits_used`, and `entitlement` |
 | **Quota pace** | Whether you are under, on, or over monthly quota pace | Uses a compact month-shaped calendar |
 | **Credits left** | `N left` | Rounded `quota_remaining` from the quota API |
 | **Overage** | `overage [bar] used/limit (N%)` | Calendar-scaled bar (`█`/`░`, sized relative to `entitlement` / days in month) showing `overage_count` / `overage_entitlement` and percentage when overage is permitted |
@@ -146,7 +146,7 @@ Credits: session 67 | MTD ?/? | [quota calendar] 15/30
 ## Understanding Credit Numbers
 
 - `Credits: session 67 | MTD 1667/7000 (24%)` means **67 credits in this session**, **1667 used this month**, and **7000 available for the month (24%)**
-- The **session** number comes from Copilot CLI's `ai_used` payload field (rounded to an integer), falling back to `cost.total_premium_requests`
+- The **session** number comes from Copilot CLI's `ai_used` payload field (rounded to an integer)
 - The **MTD** numbers come from the live GitHub Copilot quota API (`credits_used` and `entitlement`)
 
 Examples:
@@ -397,7 +397,7 @@ Copilot CLI sends a JSON payload to stdin on each refresh. Two payload shapes ar
 | `cost.total_lines_added` | `int` | ✅ | Total lines added in this session |
 | `cost.total_lines_removed` | `int` | ✅ | Total lines removed in this session |
 | `cost.total_duration_ms` | `int` | ✅ | Total session wall-clock time in milliseconds |
-| `cost.total_premium_requests` | `int` | ✅ | Fallback session count when `ai_used` is absent |
+| `cost.total_premium_requests` | `int` | ○ | Premium request count for this session |
 
 ### `ai_used`
 
