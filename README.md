@@ -61,7 +61,7 @@ If PowerShell 7 is not in `C:\Program Files\PowerShell\7\`, edit the path in `st
 | Red `◆` / `▉` + `ahead` | You are over pace – slow down, or you may need to use overage budget this month |
 | `on pace` | Right on target |
 | `◆` | Today |
-| `🔴 quota exceeded` | Monthly quota used up |
+| `🔴 quota exceeded` | Monthly quota used up. Overage budget is required to continue. |
 
 **Git** – `🟢 synced` means the branch matches its tracking ref and nothing is changed locally. `⚪` marks anything else: `synced dirty`, `ahead N`, `behind N`, `diverged A/B`, or `no upstream`. In `main !1 +1 ~2 ?3`: `!` conflicts, `+` staged, `~` unstaged, `?` untracked.
 
