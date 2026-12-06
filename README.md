@@ -167,9 +167,9 @@ Legend:
 | Symbol | Meaning |
 |--------|---------|
 | Light grey `▉` | Past day outside the pace deviation |
-| Green `▉` | Today and earlier days behind pace |
-| Red `▉` | Today and future days ahead of pace |
-| Light grey `▉` | Today when on pace |
+| Green `◆` / `▉` | Today (`◆`) and earlier days (`▉`) behind pace |
+| Red `◆` / `▉` | Today (`◆`) and future days (`▉`) ahead of pace |
+| Light grey `◆` | Today when on pace (dark grey `◆` when quota data is unavailable) |
 | Dark grey `▉` | Future day outside the pace deviation |
 | `🔴 quota exceeded` | Monthly quota is at or above 100% |
 
