@@ -9,9 +9,7 @@ $WarningPreference     = 'SilentlyContinue'
 # Set to $true to log raw stdin JSON to statusline.stdin.log (for debugging).
 $DebugLog = $false
 
-# ─── Status Line Layout ───────────────────────────────────────────────────────
-# Define which segments appear on each output line and in what order.
-# Remove or comment out any name to hide that segment.
+# ─── Behavior Settings ────────────────────────────────────────────────────────
 #
 # Git refresh config:
 #   Git tracking refs are refreshed in the background when git_sync is enabled.
@@ -21,8 +19,9 @@ $GitFetchLockTimeoutSeconds = 600
 #
 # Quota API cache config:
 #   Copilot quota API responses are cached on disk so the status line does not
-#   block on a network call every refresh. Rendering always uses the cached
-#   value when it exists; a stale cache is still used if the live call fails.
+#   block on a network call every refresh. A fresh cache skips the network call;
+#   a stale cache is still used if the live call fails. Live calls (successful or
+#   not) are attempted at most once per $QuotaCacheSeconds.
 $QuotaCacheSeconds = 120
 $QuotaApiTimeoutSeconds = 4
 #
@@ -36,30 +35,33 @@ $SessionNameMaxLength = 50
 # Overage bar color thresholds (%):
 $OverageWarningPercent = 75
 $OverageCriticalPercent = 90
+
+# ─── Status Line Layout ───────────────────────────────────────────────────────
+# Define which segments appear on each output line and in what order.
+# Remove or comment out any name to hide that segment. Any segment can be
+# placed on any line; the defaults are shown below.
 #
-# Line 1 segment names:
+# Session segments (default line 1):
 #   model              - Active model name
 #   context_bar        - Context-window usage bar and percentage
 #   last_call_tokens   - Token counts for the most recent call
-#   tokens             - Cumulative input / output token counts
+#   tokens             - Cumulative input / output / cached / reasoning tokens
 #   duration           - API duration plus total session duration
-#   premium_requests   - Session and monthly credits, including remaining quota
-#   premium_requests_month - Monthly premium requests used of total
-#   quota              - Monthly quota pacing bar (fetches GitHub API)
 #
-# Line 2 segment names:
+# Workspace segments (default line 2):
 #   path               - Current workspace / working directory
+#   lines_changed      - Lines added / removed this session (+N -N)
 #   session_name       - Human-readable Copilot session name
 #   repo_name          - Git remote owner/repo from origin
 #   git_sync           - Upstream sync / dirty status from git metadata
 #   git_detail         - Branch plus staged/unstaged/untracked/conflict counts
-#   lines_changed      - Lines added / removed this session (+N -N)
 #
-# Line 3 segment names:
-#   premium_requests   - Session and monthly credits, including remaining quota
-#   quota              - Monthly quota pacing bar
-#   quota_remaining    - Remaining monthly credits
-#   overage            - Overage budget bar and count
+# Quota segments (default line 3; any of these triggers the quota API lookup):
+#   premium_requests       - Session and monthly credits, including remaining quota
+#   premium_requests_month - Monthly credits used of total (optional)
+#   quota                  - Monthly quota pacing calendar
+#   quota_remaining        - Remaining monthly credits (optional)
+#   overage                - Overage budget bar and count
 #
 $Line1Layout = @(
     'model'
@@ -111,31 +113,25 @@ $esc = [char]27
 $rst = "$esc[0m" # resets color back to default for the subsequent text
 
 # Standard colors (30-37)
-# $black = "$esc[30m"
 $red = "$esc[31m"
 $green = "$esc[32m"
 $yellow = "$esc[33m"
-# $blue = "$esc[34m"
-# $magenta = "$esc[35m"
 $cyan = "$esc[36m"
-# $white = "$esc[37m"
 
 # Bright/intense colors (90-97)
 $dim = "$esc[90m"                          # Bright Black (dark grey)
 $brightRed = "$esc[91m"
-# $brightGreen = "$esc[92m"
 $brightYellow = "$esc[93m"
-# $brightBlue = "$esc[94m"
-# $brightMagenta = "$esc[95m"
-# $brightCyan = "$esc[96m"
 $white = "$esc[97m"                        # Bright White
-$unusedBarColor = "$esc[38;5;236m"
+
+# 256-color palette
+$unusedBarColor = "$esc[38;5;236m"         # near-black grey for unused/future cells
 
 $segmentSeparator = " $dim|$rst "
 
 # ─── Bar Characters ──────────────────────────────────────────────────────────
-$filledChar = "▉"
-$todayChar  = "◆"
+$filledChar = "▉"   # every bar cell
+$todayChar  = "◆"   # today's slot on the quota pace calendar
 
 # ─── Pace Display Labels ─────────────────────────────────────────────────────
 # "behind" = under quota pace (good), "ahead" = over quota pace (bad)
@@ -184,20 +180,23 @@ function Write-StdinLog([string]$raw) {
     } catch {}
 }
 
-# Coerces any numeric type, string, or bool to [int]; returns $null on failure.
+# Coerces any numeric type, string, or bool to a whole number; returns $null on failure.
+# Returns [long] so large values (e.g. durations over ~24.8 days in ms) do not overflow.
 function ConvertTo-NullableInt($value) {
     if ($null -eq $value) { return $null }
-    if ($value -is [bool]) { return [int]$value }
-    if ($value -is [byte] -or $value -is [sbyte] -or
-        $value -is [int16] -or $value -is [uint16] -or
-        $value -is [int32] -or $value -is [uint32] -or
-        $value -is [int64] -or $value -is [uint64]) { return [int]$value }
-    if ($value -is [single] -or $value -is [double] -or $value -is [decimal]) { return [int]$value }
-    $text = [string]$value
-    if ([string]::IsNullOrWhiteSpace($text)) { return $null }
-    $number = 0.0
-    if ([double]::TryParse($text, [System.Globalization.NumberStyles]::Float,
-        [System.Globalization.CultureInfo]::InvariantCulture, [ref]$number)) { return [int]$number }
+    try {
+        if ($value -is [bool]) { return [long]$value }
+        if ($value -is [byte] -or $value -is [sbyte] -or
+            $value -is [int16] -or $value -is [uint16] -or
+            $value -is [int32] -or $value -is [uint32] -or
+            $value -is [int64] -or $value -is [uint64] -or
+            $value -is [single] -or $value -is [double] -or $value -is [decimal]) { return [long]$value }
+        $text = [string]$value
+        if ([string]::IsNullOrWhiteSpace($text)) { return $null }
+        $number = 0.0
+        if ([double]::TryParse($text, [System.Globalization.NumberStyles]::Float,
+            [System.Globalization.CultureInfo]::InvariantCulture, [ref]$number)) { return [long]$number }
+    } catch {}
     return $null
 }
 
@@ -554,99 +553,56 @@ function Get-GitStatusSnapshot($payload) {
         $output = $null
     }
 
-    if ([string]::IsNullOrWhiteSpace($output)) {
-        return [PSCustomObject]@{
-            WorkspacePath = $workspacePath
-            IsGitRepo     = $false
-            Branch        = $null
-            Upstream      = $null
-            Ahead         = $null
-            Behind        = $null
-            HasStaged     = $false
-            HasUnstaged   = $false
-            HasUntracked  = $false
-            StagedCount   = 0
-            UnstagedCount = 0
-            UntrackedCount = 0
-            ConflictCount = 0
-            IsDirty       = $false
-        }
-    }
+    $isGitRepo = -not [string]::IsNullOrWhiteSpace($output)
+    $branch = $null; $upstream = $null; $ahead = $null; $behind = $null
+    $staged = 0; $unstaged = 0; $untracked = 0; $conflicts = 0
 
-    $snapshot = [PSCustomObject]@{
-        WorkspacePath = $workspacePath
-        IsGitRepo     = $true
-        Branch        = $null
-        Upstream      = $null
-        Ahead         = $null
-        Behind        = $null
-        HasStaged     = $false
-        HasUnstaged   = $false
-        HasUntracked  = $false
-        StagedCount   = 0
-        UnstagedCount = 0
-        UntrackedCount = 0
-        ConflictCount = 0
-        IsDirty       = $false
-    }
+    # Counts use locals and header regexes run only on "# " lines, so large dirty
+    # repos (thousands of entries) parse quickly.
+    if ($isGitRepo) {
+        foreach ($rawLine in ($output -split "`r?`n")) {
+            $line = $rawLine.TrimEnd()
+            if ($line.Length -lt 2) { continue }
 
-    foreach ($rawLine in ($output -split "`r?`n")) {
-        $line = $rawLine.TrimEnd()
-        if ([string]::IsNullOrWhiteSpace($line)) { continue }
+            if ($line.StartsWith('# ')) {
+                $match = [regex]::Match($line, '^# branch\.head (.+)$')
+                if ($match.Success) { $branch = $match.Groups[1].Value; continue }
 
-        $branchHeadMatch = [regex]::Match($line, '^# branch\.head (.+)$')
-        if ($branchHeadMatch.Success) {
-            $snapshot.Branch = $branchHeadMatch.Groups[1].Value
-            continue
-        }
+                $match = [regex]::Match($line, '^# branch\.upstream (.+)$')
+                if ($match.Success) { $upstream = $match.Groups[1].Value; continue }
 
-        $upstreamMatch = [regex]::Match($line, '^# branch\.upstream (.+)$')
-        if ($upstreamMatch.Success) {
-            $snapshot.Upstream = $upstreamMatch.Groups[1].Value
-            continue
-        }
-
-        $aheadBehindMatch = [regex]::Match($line, '^# branch\.ab \+(\d+) -(\d+)$')
-        if ($aheadBehindMatch.Success) {
-            $snapshot.Ahead = [int]$aheadBehindMatch.Groups[1].Value
-            $snapshot.Behind = [int]$aheadBehindMatch.Groups[2].Value
-            continue
-        }
-
-        if ($line.StartsWith('? ')) {
-            $snapshot.HasUntracked = $true
-            $snapshot.UntrackedCount++
-            $snapshot.IsDirty = $true
-            continue
-        }
-
-        if ($line.StartsWith('u ')) {
-            $snapshot.HasStaged = $true
-            $snapshot.HasUnstaged = $true
-            $snapshot.ConflictCount++
-            $snapshot.IsDirty = $true
-            continue
-        }
-
-        if ($line.StartsWith('1 ') -or $line.StartsWith('2 ')) {
-            if ($line.Length -ge 4) {
-                $indexStatus = $line.Substring(2, 1)
-                $workTreeStatus = $line.Substring(3, 1)
-
-                if ($indexStatus -ne '.') {
-                    $snapshot.HasStaged = $true
-                    $snapshot.StagedCount++
+                $match = [regex]::Match($line, '^# branch\.ab \+(\d+) -(\d+)$')
+                if ($match.Success) {
+                    $ahead = [int]$match.Groups[1].Value
+                    $behind = [int]$match.Groups[2].Value
                 }
-                if ($workTreeStatus -ne '.') {
-                    $snapshot.HasUnstaged = $true
-                    $snapshot.UnstagedCount++
-                }
-                if ($snapshot.HasStaged -or $snapshot.HasUnstaged) { $snapshot.IsDirty = $true }
+                continue
+            }
+
+            if ($line.StartsWith('? ')) { $untracked++; continue }
+            if ($line.StartsWith('u ')) { $conflicts++; continue }
+
+            # Ordinary ("1") and renamed/copied ("2") entries: XY status at columns 2-3.
+            if (($line.StartsWith('1 ') -or $line.StartsWith('2 ')) -and $line.Length -ge 4) {
+                if ($line[2] -ne '.') { $staged++ }
+                if ($line[3] -ne '.') { $unstaged++ }
             }
         }
     }
 
-    return $snapshot
+    return [PSCustomObject]@{
+        WorkspacePath  = $workspacePath
+        IsGitRepo      = $isGitRepo
+        Branch         = $branch
+        Upstream       = $upstream
+        Ahead          = $ahead
+        Behind         = $behind
+        StagedCount    = $staged
+        UnstagedCount  = $unstaged
+        UntrackedCount = $untracked
+        ConflictCount  = $conflicts
+        IsDirty        = ($staged + $unstaged + $untracked + $conflicts) -gt 0
+    }
 }
 
 # Returns text safe for a single status-line segment.
@@ -960,7 +916,7 @@ function Get-GitDetailSegment($gitSnapshot) {
         $parts.Add("$yellow~$($gitSnapshot.UnstagedCount)$rst")
     }
     if ($gitSnapshot.UntrackedCount -gt 0) {
-        $parts.Add("$dim?$($gitSnapshot.UntrackedCount)$rst")
+        $parts.Add("${dim}?$($gitSnapshot.UntrackedCount)$rst")
     }
 
     if ($parts.Count -eq 0) { return $null }
@@ -1184,12 +1140,26 @@ function Invoke-CopilotQuotaApi {
 # Returns quota data, preferring the on-disk cache when it is fresh.
 # - Fresh cache (age < $QuotaCacheSeconds): returned immediately, no network call.
 # - Stale or missing cache: fetches from the API; on failure, falls back to a stale cache.
-# This keeps rendering fast and keeps working when the network or API is unreachable.
+# - Live attempts are throttled by an attempt marker so an offline network, bad token,
+#   or API outage costs at most one timeout per $QuotaCacheSeconds instead of every refresh.
 function Get-CopilotQuotaData {
     $cached = Read-QuotaCache
     if ($null -ne $cached -and $cached.AgeSeconds -lt $script:QuotaCacheSeconds) {
         return $cached
     }
+
+    $attemptPath = Join-Path (Split-Path -Parent (Get-QuotaCachePath)) 'quota.attempt'
+    $attemptAge = Get-FileAgeSeconds $attemptPath
+    if ($null -ne $attemptAge -and $attemptAge -lt $script:QuotaCacheSeconds) {
+        return $cached
+    }
+    try {
+        $directory = Split-Path -Parent $attemptPath
+        if (-not (Test-Path -LiteralPath $directory)) {
+            New-Item -ItemType Directory -Path $directory -Force | Out-Null
+        }
+        Set-Content -LiteralPath $attemptPath -Value ([DateTimeOffset]::UtcNow.ToString('o')) -Encoding ascii -ErrorAction Stop
+    } catch {}
 
     $fresh = Invoke-CopilotQuotaApi
     if ($null -ne $fresh) {
@@ -1263,16 +1233,17 @@ function Get-OverageSegment($quotaData) {
 
 # Builds the quota pace segment using a month-length calendar overlay.
 #
-# Bar layout (left→right, always exactly daysInMonth bars):
-#   [light grey past] [green behind-pace past] [pace-colored today]
-#   [red ahead-pace future] [dark grey future]
+# Bar layout (left→right, always exactly daysInMonth slots):
+#   [light grey past ▉] [green behind-pace past ▉] [pace-colored today ◆]
+#   [red ahead-pace future ▉] [dark grey future ▉]
+# Today's slot always uses $todayChar; its color follows the pace state.
 #
 # Pace is computed in fractional days, time-of-day aware. Rounding uses AwayFromZero
 # so a deviation rounds to a visible bar only when it reaches 0.5 days of spillover.
 # "Spillover" is the deviation that extends beyond today into past/future bar slots.
 #
 # Parameters:
-#   $quotaData — [PSCustomObject]@{ UsedPct; UsedRequests; Entitlement } or $null (API unavailable)
+#   $quotaData — [PSCustomObject]@{ UsedPct; Entitlement; ... } or $null (API unavailable)
 function Get-QuotaPaceSegment($quotaData) {
     $now         = Get-Date
     $daysInMonth = [DateTime]::DaysInMonth($now.Year, $now.Month)
