@@ -33,13 +33,17 @@ $DurationFallbackMode = 'show-available'
 # Text-element cap used only when the terminal width is unavailable.
 $SessionNameMaxLength = 50
 #
+# Overage bar color thresholds (%):
+$OverageWarningPercent = 75
+$OverageCriticalPercent = 90
+#
 # Line 1 segment names:
 #   model              - Active model name
 #   context_bar        - Context-window usage bar and percentage
 #   last_call_tokens   - Token counts for the most recent call
 #   tokens             - Cumulative input / output token counts
 #   duration           - API duration plus total session duration
-#   premium_requests   - Session/month-used of quota premium requests (credits)
+#   premium_requests   - Session and monthly credits, including remaining quota
 #   premium_requests_month - Monthly premium requests used of total
 #   quota              - Monthly quota pacing bar (fetches GitHub API)
 #
@@ -52,7 +56,7 @@ $SessionNameMaxLength = 50
 #   lines_changed      - Lines added / removed this session (+N -N)
 #
 # Line 3 segment names:
-#   premium_requests   - Session/month-used of quota credits with percentage
+#   premium_requests   - Session and monthly credits, including remaining quota
 #   quota              - Monthly quota pacing bar
 #   quota_remaining    - Remaining monthly credits
 #   overage            - Overage budget bar and count
@@ -77,7 +81,6 @@ $Line2Layout = @(
 $Line3Layout = @(
     'premium_requests'
     'quota'
-    'quota_remaining'
     'overage'
 )
 # ─────────────────────────────────────────────────────────────────────────────
@@ -90,7 +93,7 @@ $Line3Layout = @(
 #         (configurable — see $Line1Layout above)
 # LINE 2: cwd path | +lines -lines | session name | repo name | git sync | git detail
 #         (configurable — see $Line2Layout above)
-# LINE 3: session/MTD credits | quota pace | credits left | overage bar
+# LINE 3: session/MTD credits and credits left | quota pace | overage bar
 #         (configurable — see $Line3Layout above)
 #
 # The full stdin payload field reference lives in README.md.
@@ -126,13 +129,12 @@ $brightYellow = "$esc[93m"
 # $brightMagenta = "$esc[95m"
 # $brightCyan = "$esc[96m"
 $white = "$esc[97m"                        # Bright White
+$unusedBarColor = "$esc[38;5;236m"
 
 $segmentSeparator = " $dim|$rst "
 
 # ─── Bar Characters ──────────────────────────────────────────────────────────
-$filledChar = "█"
-$hatchedChar = "░"
-$darkShadeChar = "▓"
+$filledChar = "▉"
 
 # ─── Pace Display Labels ─────────────────────────────────────────────────────
 # "behind" = under quota pace (good), "ahead" = over quota pace (bad)
@@ -277,6 +279,14 @@ function Get-UsageAnsiColor($value) {
     return $green
 }
 
+function Get-OverageAnsiColor($value) {
+    $number = ConvertTo-NullableInt $value
+    if ($null -eq $number) { return $green }
+    if ($number -ge $script:OverageCriticalPercent) { return $red }
+    if ($number -ge $script:OverageWarningPercent) { return $yellow }
+    return $green
+}
+
 # ═════════════════════════════════════════════════════════════════════════════
 # DISPLAY COMPONENT FUNCTIONS
 # ═════════════════════════════════════════════════════════════════════════════
@@ -313,7 +323,7 @@ function Get-LastCallTokensSegment($payload) {
 
 # Renders a fixed-width 10-char bar chart from a percentage (0–100).
 # Works in double precision to avoid int-coercion rounding before the fill calculation.
-# Filled portion uses solid blocks; unfilled portion uses dim hatched blocks.
+# Filled and unfilled portions both use solid blocks, with dark grey for unused cells.
 function Get-Bar($value, [string]$ansiColor, [int]$width = 10) {
     # Clamp to [0, 100] without int coercion so fractional percentages round correctly.
     $pct    = if ($null -ne $value) { [math]::Max(0.0, [math]::Min(100.0, [double]$value)) } else { 0.0 }
@@ -322,8 +332,8 @@ function Get-Bar($value, [string]$ansiColor, [int]$width = 10) {
     $empty  = $width - $filled
 
     $filledPart = if ($filled -gt 0) { $script:filledChar * $filled } else { "" }
-    $emptyPart  = if ($empty  -gt 0) { $script:hatchedChar * $empty  } else { "" }
-    return "$ansiColor$filledPart$rst$script:dim$emptyPart$rst"
+    $emptyPart  = if ($empty  -gt 0) { $script:filledChar * $empty  } else { "" }
+    return "$ansiColor$filledPart$rst$script:unusedBarColor$emptyPart$rst"
 }
 
 # Joins non-empty segments with dim pipe separators.
@@ -1200,12 +1210,13 @@ function Get-MonthlyPremiumRequestsSegment($quotaData) {
     return "$($quotaData.UsedRequests) of $($quotaData.Entitlement)"
 }
 
-# Builds the combined credits segment: "Credits: session 67 | MTD 1667/7000 (24%)".
+# Builds the combined credits segment: "Credits: session 67 | MTD 1667/7000 (24%) left 5333".
 # "Credits:" and numbers are white; labels and separators are dim grey.
 function Get-PremiumRequestsSegment($payload, $quotaData) {
     $sessionCredits = Get-SessionCreditsUsed $payload
     $monthUsed = if ($quotaData) { $quotaData.UsedRequests } else { $null }
     $entitlement = if ($quotaData) { $quotaData.Entitlement } else { $null }
+    $remaining = if ($quotaData) { $quotaData.Remaining } else { $null }
 
     if ($null -eq $sessionCredits -and $null -eq $monthUsed -and $null -eq $entitlement) {
         return $null
@@ -1221,7 +1232,12 @@ function Get-PremiumRequestsSegment($payload, $quotaData) {
         $pctSuffix = " $dim($rst$white$pct%$rst$dim)$rst"
     }
 
-    return "${white}Credits:${rst} ${dim}session${rst} $white$sessionText$rst$segmentSeparator${dim}MTD${rst} $white$monthUsedText$rst$dim/$rst$white$entitlementText$rst$pctSuffix"
+    $leftSuffix = ""
+    if ($null -ne $remaining) {
+        $leftSuffix = " ${dim}left$rst $white$remaining$rst"
+    }
+
+    return "${white}Credits:${rst} ${dim}session${rst} $white$sessionText$rst$segmentSeparator${dim}MTD${rst} $white$monthUsedText$rst$dim/$rst$white$entitlementText$rst$pctSuffix$leftSuffix"
 }
 
 # Builds the remaining monthly credits segment: "5333 left".
@@ -1230,7 +1246,7 @@ function Get-QuotaRemainingSegment($quotaData) {
     return "$white$($quotaData.Remaining)$rst ${dim}left$rst"
 }
 
-# Builds the overage budget bar and count segment in calendar-day scale: "overage ░░ 0/500 (0%)".
+# Builds the overage budget bar and count segment: "overage ▉▉▉▉▉▉▉▉▉▉ 0/500 (0%)".
 function Get-OverageSegment($quotaData) {
     if ($null -eq $quotaData -or -not $quotaData.OveragePermitted -or $null -eq $quotaData.OverageEntitlement -or $quotaData.OverageEntitlement -le 0) {
         return $null
@@ -1238,34 +1254,17 @@ function Get-OverageSegment($quotaData) {
 
     $used = if ($null -ne $quotaData.OverageCount) { [math]::Max(0, [int]$quotaData.OverageCount) } else { 0 }
     $limit = [int]$quotaData.OverageEntitlement
-    $barWidth = if ($null -ne $quotaData.Entitlement -and $quotaData.Entitlement -gt 0) {
-        $now = Get-Date
-        $daysInMonth = [DateTime]::DaysInMonth($now.Year, $now.Month)
-        [math]::Max(1, [int][math]::Round(([double]$limit / [double]$quotaData.Entitlement) * $daysInMonth, [System.MidpointRounding]::AwayFromZero))
-    } else {
-        10
-    }
-
-    $pct = [math]::Min(100, [int][math]::Round(([double]$used / [double]$limit) * 100.0, [System.MidpointRounding]::AwayFromZero))
-    $pctSuffix = " $dim($rst$white$pct%$rst$dim)$rst"
-
-    if ($used -eq 0) {
-        $bar = "$dim$($hatchedChar * $barWidth)$rst"
-        return "${dim}overage$rst $bar $white$used$rst$dim/$rst$white$limit$rst$pctSuffix"
-    }
-
-    $filled = [math]::Min($barWidth, [math]::Max(1, [int][math]::Round(([double]$used / [double]$limit) * $barWidth, [System.MidpointRounding]::AwayFromZero)))
-    $empty = $barWidth - $filled
-    $barColor = Get-UsageAnsiColor $pct
-    $bar = "$barColor$($filledChar * $filled)$rst$dim$($hatchedChar * $empty)$rst"
-    return "${dim}overage$rst $bar $white$used$rst$dim/$rst$white$limit$rst$pctSuffix"
+    $pct = [math]::Min(100.0, ([double]$used / [double]$limit) * 100.0)
+    $pctInt = [int][math]::Round($pct, [System.MidpointRounding]::AwayFromZero)
+    $bar = Get-Bar $pct (Get-OverageAnsiColor $pctInt)
+    return "${dim}overage$rst $bar $white$used$rst$dim/$rst$white$limit$rst $dim($rst$white$pctInt%$rst$dim)$rst"
 }
 
 # Builds the quota pace segment using a month-length calendar overlay.
 #
 # Bar layout (left→right, always exactly daysInMonth bars):
-#   [grey-solid × todayIndex] [green-solid × pastGreenBars]
-#   [pace-colored dark shade × 1 (today)] [red-hatched × futureRedBars] [grey-light × remaining]
+#   [light grey past] [green behind-pace past] [pace-colored today]
+#   [red ahead-pace future] [dark grey future]
 #
 # Pace is computed in fractional days, time-of-day aware. Rounding uses AwayFromZero
 # so a deviation rounds to a visible bar only when it reaches 0.5 days of spillover.
@@ -1280,12 +1279,15 @@ function Get-QuotaPaceSegment($quotaData) {
     $todayFrac   = $now.TimeOfDay.TotalHours / 24.0    # 0.0 at midnight → ~1.0 at day end
     $futureCount = $daysInMonth - $now.Day             # count of bar slots after today
 
+    $calChar        = $filledChar
+    $calPastColor   = "$esc[38;5;248m"   # light grey for past days
+    $calFutureColor = $unusedBarColor     # near-black dark grey for future free days
     $usedPct     = if ($quotaData) { $quotaData.UsedPct }     else { $null }
     $entitlement = if ($quotaData) { $quotaData.Entitlement } else { $null }
 
-    # ── No data: show a dim calendar with dark-shade today and light future ──
+    # ── No data: light grey past days, dark grey today and future ────────────
     if ($null -eq $usedPct) {
-        $cal = "$dim$($filledChar * $todayIndex)$darkShadeChar$($hatchedChar * $futureCount)$rst"
+        $cal = "$calPastColor$($calChar * $todayIndex)$rst$calFutureColor$calChar$($calChar * $futureCount)$rst"
         return "$cal $dim$($now.Day)/$daysInMonth$rst"
     }
 
@@ -1297,7 +1299,7 @@ function Get-QuotaPaceSegment($quotaData) {
 
     # ── Exceeded: 100%+ quota consumed ───────────────────────────────────────
     if ($usedPct -ge 100) {
-        $cal = "$dim$($filledChar * $todayIndex)$rst$red$darkShadeChar$($hatchedChar * $futureCount)$rst"
+        $cal = "$calPastColor$($calChar * $todayIndex)$rst$red$calChar$rst$calFutureColor$($calChar * $futureCount)$rst"
         return "$cal ${red}🔴 quota exceeded$rst"
     }
 
@@ -1313,36 +1315,36 @@ function Get-QuotaPaceSegment($quotaData) {
     # ── On pace: zero credits delta (also the case when we have no entitlement
     #    and the deviation rounds to nothing meaningful).
     if ($pReq -eq 0) {
-        $cal = "$dim$($filledChar * $todayIndex)$rst$white$darkShadeChar$rst$dim$($hatchedChar * $futureCount)$rst"
+        $cal = "$calPastColor$($calChar * $todayIndex)$calChar$rst$calFutureColor$($calChar * $futureCount)$rst"
         return "$cal $white$onPaceText$rst"
     }
 
     $pReqHint = " ($pReq credits)"
 
     # ── Ahead (over pace, bad): today absorbs the remaining fraction of the day;
-    #    any excess spills into future slots as red hatched bars.
+    #    any excess spills into future slots in red.
     if ($diff -gt 0) {
         $spillover     = $daysDelta - (1.0 - $todayFrac)
         $barCount      = [int][math]::Round($spillover, [System.MidpointRounding]::AwayFromZero)
         $futureRedBars = if ($barCount -gt 0) { [math]::Min($barCount, $futureCount) } else { 0 }
 
-        $cal = "$dim$($filledChar * $todayIndex)$rst$red$darkShadeChar$($hatchedChar * $futureRedBars)$rst$dim$($hatchedChar * ($futureCount - $futureRedBars))$rst"
+        $cal = "$calPastColor$($calChar * $todayIndex)$rst$red$calChar$($calChar * $futureRedBars)$rst$calFutureColor$($calChar * ($futureCount - $futureRedBars))$rst"
         return "$cal $red$('{0:0.0}' -f $daysDelta)d $aheadText$pReqHint$rst"
     }
 
     # ── Behind (under pace, good): today absorbs the elapsed fraction;
-    #    any excess spills back into past slots as green solid bars.
+    #    any excess spills back into past slots in green.
     if ($diff -lt 0) {
         $spillover     = $daysDelta - $todayFrac
         $barCount      = [int][math]::Round($spillover, [System.MidpointRounding]::AwayFromZero)
         $pastGreenBars = if ($barCount -gt 0) { [math]::Min($barCount, $todayIndex) } else { 0 }
 
-        $cal = "$dim$($filledChar * ($todayIndex - $pastGreenBars))$rst$green$($filledChar * $pastGreenBars)$darkShadeChar$rst$dim$($hatchedChar * $futureCount)$rst"
+        $cal = "$calPastColor$($calChar * ($todayIndex - $pastGreenBars))$rst$green$($calChar * $pastGreenBars)$calChar$rst$calFutureColor$($calChar * $futureCount)$rst"
         return "$cal $green$('{0:0.0}' -f $daysDelta)d $behindText$pReqHint$rst"
     }
 
     # Defensive fallback: pReq > 0 but diff is exactly 0 (rounding edge case).
-    $cal = "$dim$($filledChar * $todayIndex)$rst$white$darkShadeChar$rst$dim$($hatchedChar * $futureCount)$rst"
+    $cal = "$calPastColor$($calChar * $todayIndex)$calChar$rst$calFutureColor$($calChar * $futureCount)$rst"
     return "$cal $white$onPaceText$rst"
 }
 

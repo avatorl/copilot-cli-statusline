@@ -6,7 +6,7 @@ A Windows PowerShell status line for [GitHub Copilot CLI](https://docs.github.co
 - how full the **context window** is right now
 - how many **tokens** the last call used, and the running totals
 - how long your Copilot **API time** and session have been
-- how many **premium requests** you've used this session and this month
+- how many **AI credits** you've used this session and this month
 - whether you are **ahead of or behind** your monthly quota pace
 - your current **folder**, Copilot **session name**, **git repo**, **sync state**, and **branch details**
 - how many **lines** Copilot has added and removed this session
@@ -92,7 +92,7 @@ Typical layout using segment names:
 ```text
 Line 1: model | context_bar | last_call_tokens | tokens | duration
 Line 2: path | lines_changed | session_name | repo_name | git_sync | git_detail
-Line 3: premium_requests | quota | quota_remaining | overage
+Line 3: premium_requests | quota | overage
 ```
 
 Rendered example with quota data available:
@@ -100,7 +100,7 @@ Rendered example with quota data available:
 ```text
 gpt-5.4 (high) | [context bar] 22% 400K | last in 42K out 3K | in 1.7M out 27K cached 97K | API 12m of 54m
 D:\GITHUB\my-project | +100 -50 | Fix quota bar math | avatorl/copilot-cli-statusline | 🟢 synced | main +1 ~2 ?3
-Credits: session 67 | MTD 1667/7000 (24%) | [quota calendar] 3.2d behind (160 credits) | 5333 left | overage ░░ 0/500 (0%)
+Credits: session 67 | MTD 1667/7000 (24%) left 5333 | [quota calendar] 3.2d behind (160 credits) | overage ▉▉▉▉▉▉▉▉▉▉ 0/500 (0%)
 ```
 
 Rendered example when quota lookup is unavailable:
@@ -138,10 +138,9 @@ Credits: session 67 | MTD ?/? | [quota calendar] 15/30
 
 | Segment | Meaning | Notes |
 |---------|---------|-------|
-| **Credits** | `Credits: session N \| MTD used/limit (N%)` | Session AI credits (`ai_used`, rounded), monthly `credits_used`, and `entitlement` |
+| **Credits** | `Credits: session N \| MTD used/limit (N%) left N` | Session AI credits (`ai_used`, rounded), monthly `credits_used`, `entitlement`, and remaining quota |
 | **Quota pace** | Whether you are under, on, or over monthly quota pace | Uses a compact month-shaped calendar |
-| **Credits left** | `N left` | Rounded `quota_remaining` from the quota API |
-| **Overage** | `overage [bar] used/limit (N%)` | Calendar-scaled bar (`█`/`░`, sized relative to `entitlement` / days in month) showing `overage_count` / `overage_entitlement` and percentage when overage is permitted |
+| **Overage** | `overage [bar] used/limit (N%)` | Ten solid `▉` cells, colored by percentage used, with unused cells in dark grey; shown when overage is permitted |
 
 ## Understanding Credit Numbers
 
@@ -167,17 +166,17 @@ Legend:
 
 | Symbol | Meaning |
 |--------|---------|
-| `█` | Past day outside the pace deviation |
-| Green `█` | Behind-pace spillover into earlier days |
-| `▓` | Today |
-| Red `░` | Ahead-of-pace spillover into future days |
-| `░` | Future day outside the pace deviation |
+| Light grey `▉` | Past day outside the pace deviation |
+| Green `▉` | Today and earlier days behind pace |
+| Red `▉` | Today and future days ahead of pace |
+| Light grey `▉` | Today when on pace |
+| Dark grey `▉` | Future day outside the pace deviation |
 | `🔴 quota exceeded` | Monthly quota is at or above 100% |
 
-If the quota API returns a monthly entitlement, the pace label also includes an estimated premium-request hint such as `(381 credits)`.
+If the quota API returns a monthly entitlement, the pace label also includes an estimated credit hint such as `(381 credits)`.
 
-- For **behind**, that hint is how many premium requests you are still under pace by
-- For **ahead**, that hint is how many premium requests you are over pace by
+- For **behind**, that hint is how many credits you are still under pace by
+- For **ahead**, that hint is how many credits you are over pace by
 - The label color is driven by the **credits delta**, not by how many calendar days you are off:
   - **green** `behind` whenever the delta is at least 1 credit under pace, even if it is only a fraction of a day
   - **red** `ahead` whenever the delta is at least 1 credit over pace, even if it is only a fraction of a day
@@ -210,12 +209,11 @@ $Line2Layout = @(
 $Line3Layout = @(
     'premium_requests'
     'quota'
-    'quota_remaining'
     'overage'
 )
 ```
 
-You can also tune background git refresh and quota caching near the top of the script:
+You can also tune background git refresh, quota caching, and overage colors near the top of the script:
 
 ```powershell
 $GitFetchRefreshSeconds = 300
@@ -223,6 +221,8 @@ $GitFetchLockTimeoutSeconds = 600
 $QuotaCacheSeconds = 120
 $QuotaApiTimeoutSeconds = 4
 $DurationFallbackMode = 'show-available'
+$OverageWarningPercent = 75
+$OverageCriticalPercent = 90
 ```
 
 - `GitFetchRefreshSeconds` = how often `git_sync` may refresh tracking refs for a repo
@@ -230,6 +230,7 @@ $DurationFallbackMode = 'show-available'
 - `QuotaCacheSeconds` = how long the on-disk quota cache stays fresh; within this window the script does not call the quota API at all
 - `QuotaApiTimeoutSeconds` = request timeout for the live quota API call; on failure the script falls back to the cached value when available
 - `DurationFallbackMode` = `show-available` to show API-only or total-only values, or `require-both` to hide `duration` unless both exist
+- `OverageWarningPercent` and `OverageCriticalPercent` = thresholds for yellow and red overage bars
 
 You can:
 
@@ -247,11 +248,11 @@ You can:
 | `last_call_tokens` | 1 | Input and output token totals for the most recent call |
 | `tokens` | 1 | Input, output, cached, and reasoning token totals (reasoning hidden when 0) |
 | `duration` | 1 | `API X of Y` duration display, with configurable fallback behavior |
-| `premium_requests` | 3 | `Credits: session N \| MTD used/limit (N%)` |
-| `premium_requests_month` | 1 | Monthly premium requests used out of total |
+| `premium_requests` | 3 | `Credits: session N \| MTD used/limit (N%) left N` |
+| `premium_requests_month` | Optional | Monthly premium requests used out of total |
 | `quota` | 3 | Monthly quota pacing indicator |
-| `quota_remaining` | 3 | Remaining monthly credits (`N left`) |
-| `overage` | 3 | Calendar-scaled overage budget bar, `used/limit` count, and percentage |
+| `quota_remaining` | Optional | Remaining monthly credits (`N left`); already included in `premium_requests` by default |
+| `overage` | 3 | Ten-cell overage budget bar, `used/limit` count, and percentage |
 | `path` | 2 | Current working directory |
 | `session_name` | 2 | Copilot session name |
 | `repo_name` | 2 | Git remote owner/repo from `origin` |
@@ -266,10 +267,11 @@ If `premium_requests`, `premium_requests_month`, `quota`, `quota_remaining`, and
 | Area | Rule |
 |------|------|
 | Context bar | Green under 75%, yellow at 75%+, red at 90%+ |
-| Unused context cells | Dim grey |
+| Unused context and overage cells | Dark grey, matching future calendar days |
+| Overage bar | Green under 75%, yellow at 75%+, red at 90%+ by default; thresholds configurable independently |
 | Token values | Bright yellow at 10K+, yellow at 100K+, bright red at 1M+, red at 10M+ |
 | `cached` token value | Uses the default text color |
-| Quota pace | Green behind, white on pace, red ahead |
+| Quota pace | Light grey past, dark grey future, green behind, red ahead |
 | Lines changed | Added lines are green; removed lines are bright red |
 | Git sync | Green circle for fully synced + clean; dim circle for all other git-sync states; status text uses the default value color |
 
