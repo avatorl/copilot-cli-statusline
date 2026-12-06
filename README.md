@@ -57,8 +57,8 @@ If PowerShell 7 is not in `C:\Program Files\PowerShell\7\`, edit the path in `st
 
 | Looks like | Meaning |
 |------------|---------|
-| Green `◆` / `▉` + `behind` | You have used fewer credits than the pace target; the credit hint is headroom to spend while getting back to pace |
-| Red `◆` / `▉` + `ahead` | You are **over** pace – slow down, or you may need to use your overage budget this month |
+| Green `◆` / `▉` + `behind` | You have used fewer credits than the pace target; you have some extra credits to spend |
+| Red `◆` / `▉` + `ahead` | You are over pace – slow down, or you may need to use overage budget this month |
 | `on pace` | Right on target |
 | `◆` | Today |
 | `🔴 quota exceeded` | Monthly quota used up |
