@@ -27,7 +27,7 @@ This is a status-line script — it must never break your terminal. The script i
 - If one segment fails for any reason, only that segment is hidden; all the other segments still render.
 - Non-terminating errors and warnings are silenced, so nothing leaks to stderr.
 - If the whole payload is missing, invalid, or not JSON at all, the script still produces what it can from the quota API and local git state.
-- Quota API responses are cached on disk, so a slow or unreachable API does not slow down rendering. If the API is down, the script falls back to the last known value.
+- Quota API responses are cached on disk, so a slow or unreachable API does not slow down rendering. If the API is down, the script falls back to the last known value and retries at most once per cache interval.
 
 ## Quick Start
 
@@ -221,15 +221,17 @@ $GitFetchLockTimeoutSeconds = 600
 $QuotaCacheSeconds = 120
 $QuotaApiTimeoutSeconds = 4
 $DurationFallbackMode = 'show-available'
+$SessionNameMaxLength = 50
 $OverageWarningPercent = 75
 $OverageCriticalPercent = 90
 ```
 
 - `GitFetchRefreshSeconds` = how often `git_sync` may refresh tracking refs for a repo
 - `GitFetchLockTimeoutSeconds` = when to treat an old background-fetch lock as stale
-- `QuotaCacheSeconds` = how long the on-disk quota cache stays fresh; within this window the script does not call the quota API at all
+- `QuotaCacheSeconds` = how long the on-disk quota cache stays fresh; within this window the script does not call the quota API at all. Live calls, including failed ones, are also attempted at most once per this interval
 - `QuotaApiTimeoutSeconds` = request timeout for the live quota API call; on failure the script falls back to the cached value when available
 - `DurationFallbackMode` = `show-available` to show API-only or total-only values, or `require-both` to hide `duration` unless both exist
+- `SessionNameMaxLength` = text-element cap for `session_name`, used only when the terminal width is unavailable
 - `OverageWarningPercent` and `OverageCriticalPercent` = thresholds for yellow and red overage bars
 
 You can:
@@ -320,6 +322,7 @@ Notes:
 - Quota lookup is optional. The rest of the status line still works without it.
 - Quota-based segments can still render even when the session payload is minimal or empty, because they come from the live quota API.
 - Quota responses are cached on disk at `%LOCALAPPDATA%\copilot-cli-statusline\quota\quota.json` for `QuotaCacheSeconds` seconds (default 120). Fresh cache hits skip the network call entirely, so the status line stays fast. If a live call fails, the script falls back to the last cached value.
+- Live quota calls are throttled with a `quota.attempt` marker in the same folder, so when the network, token, or API is unavailable the script waits `QuotaCacheSeconds` before trying again instead of paying the API timeout on every refresh.
 - `repo_name` is resolved locally with `git remote get-url origin`, using `workspace.current_dir` when available.
 - `git_sync` is resolved with `git status --porcelain=2 --branch`, using `workspace.current_dir` when available.
 - When `git_sync` is enabled and the repo has an upstream, the script may start a detached `git fetch --quiet --no-tags --prune` when cached tracking refs are stale. The current render still uses local data immediately.
