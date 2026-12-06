@@ -1246,6 +1246,7 @@ function Get-OverageSegment($quotaData) {
 #   $quotaData — [PSCustomObject]@{ UsedPct; Entitlement; ... } or $null (API unavailable)
 function Get-QuotaPaceSegment($quotaData) {
     $now         = Get-Date
+    $monthLabel  = $now.ToString('MMM', [System.Globalization.CultureInfo]::InvariantCulture)
     $daysInMonth = [DateTime]::DaysInMonth($now.Year, $now.Month)
     $todayIndex  = $now.Day - 1                        # count of bar slots before today (0-based)
     $todayFrac   = $now.TimeOfDay.TotalHours / 24.0    # 0.0 at midnight → ~1.0 at day end
@@ -1261,7 +1262,7 @@ function Get-QuotaPaceSegment($quotaData) {
     # ── No data: light grey past days, dark grey today and future ────────────
     if ($null -eq $usedPct) {
         $cal = "$calPastColor$($calChar * $todayIndex)$rst$calFutureColor$calTodayChar$($calChar * $futureCount)$rst"
-        return "$cal $dim$($now.Day)/$daysInMonth$rst"
+        return "$dim$monthLabel$rst $cal $dim$($now.Day)/$daysInMonth$rst"
     }
 
     # Fractional elapsed days since month start (includes partial current day).
@@ -1273,7 +1274,7 @@ function Get-QuotaPaceSegment($quotaData) {
     # ── Exceeded: 100%+ quota consumed ───────────────────────────────────────
     if ($usedPct -ge 100) {
         $cal = "$calPastColor$($calChar * $todayIndex)$rst$red$calTodayChar$rst$calFutureColor$($calChar * $futureCount)$rst"
-        return "$cal ${red}🔴 quota exceeded$rst"
+        return "$dim$monthLabel$rst $cal ${red}🔴 quota exceeded$rst"
     }
 
     # Premium-request delta for this pace deviation (0 when entitlement is unknown).
@@ -1289,7 +1290,7 @@ function Get-QuotaPaceSegment($quotaData) {
     #    and the deviation rounds to nothing meaningful).
     if ($pReq -eq 0) {
         $cal = "$calPastColor$($calChar * $todayIndex)$calTodayChar$rst$calFutureColor$($calChar * $futureCount)$rst"
-        return "$cal $white$onPaceText$rst"
+        return "$dim$monthLabel$rst $cal $white$onPaceText$rst"
     }
 
     $pReqHint = " ($pReq credits)"
@@ -1302,7 +1303,7 @@ function Get-QuotaPaceSegment($quotaData) {
         $futureRedBars = if ($barCount -gt 0) { [math]::Min($barCount, $futureCount) } else { 0 }
 
         $cal = "$calPastColor$($calChar * $todayIndex)$rst$red$calTodayChar$($calChar * $futureRedBars)$rst$calFutureColor$($calChar * ($futureCount - $futureRedBars))$rst"
-        return "$cal $red$('{0:0.0}' -f $daysDelta)d $aheadText$pReqHint$rst"
+        return "$dim$monthLabel$rst $cal $red$('{0:0.0}' -f $daysDelta)d $aheadText$pReqHint$rst"
     }
 
     # ── Behind (under pace, good): today absorbs the elapsed fraction;
@@ -1313,12 +1314,12 @@ function Get-QuotaPaceSegment($quotaData) {
         $pastGreenBars = if ($barCount -gt 0) { [math]::Min($barCount, $todayIndex) } else { 0 }
 
         $cal = "$calPastColor$($calChar * ($todayIndex - $pastGreenBars))$rst$green$($calChar * $pastGreenBars)$calTodayChar$rst$calFutureColor$($calChar * $futureCount)$rst"
-        return "$cal $green$('{0:0.0}' -f $daysDelta)d $behindText$pReqHint$rst"
+        return "$dim$monthLabel$rst $cal $green$('{0:0.0}' -f $daysDelta)d $behindText$pReqHint$rst"
     }
 
     # Defensive fallback: pReq > 0 but diff is exactly 0 (rounding edge case).
     $cal = "$calPastColor$($calChar * $todayIndex)$calTodayChar$rst$calFutureColor$($calChar * $futureCount)$rst"
-    return "$cal $white$onPaceText$rst"
+    return "$dim$monthLabel$rst $cal $white$onPaceText$rst"
 }
 
 # ═════════════════════════════════════════════════════════════════════════════
