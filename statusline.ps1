@@ -135,6 +135,7 @@ $segmentSeparator = " $dim|$rst "
 
 # ─── Bar Characters ──────────────────────────────────────────────────────────
 $filledChar = "▉"
+$todayChar  = "◆"
 
 # ─── Pace Display Labels ─────────────────────────────────────────────────────
 # "behind" = under quota pace (good), "ahead" = over quota pace (bad)
@@ -1280,6 +1281,7 @@ function Get-QuotaPaceSegment($quotaData) {
     $futureCount = $daysInMonth - $now.Day             # count of bar slots after today
 
     $calChar        = $filledChar
+    $calTodayChar   = $todayChar
     $calPastColor   = "$esc[38;5;248m"   # light grey for past days
     $calFutureColor = $unusedBarColor     # near-black dark grey for future free days
     $usedPct     = if ($quotaData) { $quotaData.UsedPct }     else { $null }
@@ -1287,7 +1289,7 @@ function Get-QuotaPaceSegment($quotaData) {
 
     # ── No data: light grey past days, dark grey today and future ────────────
     if ($null -eq $usedPct) {
-        $cal = "$calPastColor$($calChar * $todayIndex)$rst$calFutureColor$calChar$($calChar * $futureCount)$rst"
+        $cal = "$calPastColor$($calChar * $todayIndex)$rst$calFutureColor$calTodayChar$($calChar * $futureCount)$rst"
         return "$cal $dim$($now.Day)/$daysInMonth$rst"
     }
 
@@ -1299,7 +1301,7 @@ function Get-QuotaPaceSegment($quotaData) {
 
     # ── Exceeded: 100%+ quota consumed ───────────────────────────────────────
     if ($usedPct -ge 100) {
-        $cal = "$calPastColor$($calChar * $todayIndex)$rst$red$calChar$rst$calFutureColor$($calChar * $futureCount)$rst"
+        $cal = "$calPastColor$($calChar * $todayIndex)$rst$red$calTodayChar$rst$calFutureColor$($calChar * $futureCount)$rst"
         return "$cal ${red}🔴 quota exceeded$rst"
     }
 
@@ -1315,7 +1317,7 @@ function Get-QuotaPaceSegment($quotaData) {
     # ── On pace: zero credits delta (also the case when we have no entitlement
     #    and the deviation rounds to nothing meaningful).
     if ($pReq -eq 0) {
-        $cal = "$calPastColor$($calChar * $todayIndex)$calChar$rst$calFutureColor$($calChar * $futureCount)$rst"
+        $cal = "$calPastColor$($calChar * $todayIndex)$calTodayChar$rst$calFutureColor$($calChar * $futureCount)$rst"
         return "$cal $white$onPaceText$rst"
     }
 
@@ -1328,7 +1330,7 @@ function Get-QuotaPaceSegment($quotaData) {
         $barCount      = [int][math]::Round($spillover, [System.MidpointRounding]::AwayFromZero)
         $futureRedBars = if ($barCount -gt 0) { [math]::Min($barCount, $futureCount) } else { 0 }
 
-        $cal = "$calPastColor$($calChar * $todayIndex)$rst$red$calChar$($calChar * $futureRedBars)$rst$calFutureColor$($calChar * ($futureCount - $futureRedBars))$rst"
+        $cal = "$calPastColor$($calChar * $todayIndex)$rst$red$calTodayChar$($calChar * $futureRedBars)$rst$calFutureColor$($calChar * ($futureCount - $futureRedBars))$rst"
         return "$cal $red$('{0:0.0}' -f $daysDelta)d $aheadText$pReqHint$rst"
     }
 
@@ -1339,12 +1341,12 @@ function Get-QuotaPaceSegment($quotaData) {
         $barCount      = [int][math]::Round($spillover, [System.MidpointRounding]::AwayFromZero)
         $pastGreenBars = if ($barCount -gt 0) { [math]::Min($barCount, $todayIndex) } else { 0 }
 
-        $cal = "$calPastColor$($calChar * ($todayIndex - $pastGreenBars))$rst$green$($calChar * $pastGreenBars)$calChar$rst$calFutureColor$($calChar * $futureCount)$rst"
+        $cal = "$calPastColor$($calChar * ($todayIndex - $pastGreenBars))$rst$green$($calChar * $pastGreenBars)$calTodayChar$rst$calFutureColor$($calChar * $futureCount)$rst"
         return "$cal $green$('{0:0.0}' -f $daysDelta)d $behindText$pReqHint$rst"
     }
 
     # Defensive fallback: pReq > 0 but diff is exactly 0 (rounding edge case).
-    $cal = "$calPastColor$($calChar * $todayIndex)$calChar$rst$calFutureColor$($calChar * $futureCount)$rst"
+    $cal = "$calPastColor$($calChar * $todayIndex)$calTodayChar$rst$calFutureColor$($calChar * $futureCount)$rst"
     return "$cal $white$onPaceText$rst"
 }
 
