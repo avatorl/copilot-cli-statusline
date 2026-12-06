@@ -13,7 +13,7 @@ A colorful, at-a-glance status line for [GitHub Copilot CLI](https://docs.github
 ```text
 gpt-5.4 (high) | [context usage bar] 22% 400K | last call in 42K out 3K | session in 1.7M out 27K cached 97K | API 12m of 54m
 D:\GITHUB\my-project | +100 -50 | Fix quota bar math | avatorl/copilot-cli-statusline | 🟢 synced | main +1 ~2 ?3
-Credits: session 67 | MTD 1667/7000 (24%) left 5333 | [quota calendar bar] 3.2d behind (160 credits) | [overage usage bar] 0/500 (0%)
+Credits: session 67 | MTD 1667/7000 (24%) left 5333 | Dec [quota calendar bar] 3.2d behind (160 credits) | [overage usage bar] 0/500 (0%)
 ```
 
 - **Line 1 – session:** model, context window fill, last-call and total tokens, API time vs. session time
@@ -111,7 +111,7 @@ If every quota segment (`premium_requests`, `premium_requests_month`, `quota`, `
 When quota lookup is unavailable, line 3 degrades gracefully:
 
 ```text
-Credits: session 67 | MTD ?/? | [quota calendar bar] 15/30
+Credits: session 67 | MTD ?/? | Dec [quota calendar bar] 15/30
 ```
 
 In the examples, `[context usage bar]`, `[quota calendar bar]`, and `[overage usage bar]` stand in for the real Unicode/ANSI charts.
