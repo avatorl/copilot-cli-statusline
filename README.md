@@ -22,6 +22,24 @@ Credits: session 67 | MTD 1667/7000 (24%) left 5333 | Dec [quota calendar bar] 3
 
 It is lightweight (no extra modules), fast (quota data is cached), and safe: if anything fails, only that piece is hidden.
 
+## Reading it
+
+**Credits** – `Credits: session 67 | MTD 1667/7000 (24%) left 5333` means 67 credits used in this session, 1667 of 7000 used this month, and 5333 left. A `?` means that number is not available yet.
+
+**Quota calendar** – a small month-shaped bar comparing time passed with credits used:
+
+| Looks like | Meaning |
+|------------|---------|
+| Green `◆` / `▉` + `behind` | You have used fewer credits than the pace target; you have some extra credits to spend |
+| Red `◆` / `▉` + `ahead` | You are over pace – slow down, or you may need to use overage budget this month |
+| `on pace` | Right on target |
+| `◆` | Today |
+| `🔴 quota exceeded` | Monthly quota used up. Overage budget is required to continue. |
+
+**Git** – `🟢 synced` means the branch matches its tracking ref and nothing is changed locally. `⚪` marks anything else: `synced dirty`, `ahead N`, `behind N`, `diverged A/B`, or `no upstream`. In `main !1 +1 ~2 ?3`: `!` conflicts, `+` staged, `~` unstaged, `?` untracked.
+
+**Colors** – green is fine, yellow is getting high, red needs attention.
+
 ## Install
 
 You need **Windows**, **[PowerShell 7+](https://github.com/PowerShell/PowerShell/releases)**, **Copilot CLI**, and a terminal with ANSI color and Unicode support.
@@ -48,24 +66,6 @@ You need **Windows**, **[PowerShell 7+](https://github.com/PowerShell/PowerShell
 3. Restart Copilot CLI.
 
 If PowerShell 7 is not in `C:\Program Files\PowerShell\7\`, edit the path in `statusline.cmd`.
-
-## Reading it
-
-**Credits** – `Credits: session 67 | MTD 1667/7000 (24%) left 5333` means 67 credits used in this session, 1667 of 7000 used this month, and 5333 left. A `?` means that number is not available yet.
-
-**Quota calendar** – a small month-shaped bar comparing time passed with credits used:
-
-| Looks like | Meaning |
-|------------|---------|
-| Green `◆` / `▉` + `behind` | You have used fewer credits than the pace target; you have some extra credits to spend |
-| Red `◆` / `▉` + `ahead` | You are over pace – slow down, or you may need to use overage budget this month |
-| `on pace` | Right on target |
-| `◆` | Today |
-| `🔴 quota exceeded` | Monthly quota used up. Overage budget is required to continue. |
-
-**Git** – `🟢 synced` means the branch matches its tracking ref and nothing is changed locally. `⚪` marks anything else: `synced dirty`, `ahead N`, `behind N`, `diverged A/B`, or `no upstream`. In `main !1 +1 ~2 ?3`: `!` conflicts, `+` staged, `~` unstaged, `?` untracked.
-
-**Colors** – green is fine, yellow is getting high, red needs attention.
 
 ## Customize
 
