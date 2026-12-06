@@ -1,6 +1,6 @@
 # Copilot CLI Status Line
 
-A colorful, at-a-glance status line for [GitHub Copilot CLI](https://docs.github.com/en/copilot/github-copilot-in-the-cli) on Windows. See your model, context usage, tokens, AI credits, monthly quota pace, and git state without leaving the terminal.
+A colorful, at-a-glance status line for [GitHub Copilot CLI](https://docs.github.com/en/copilot/github-copilot-in-the-cli) on Windows. Track your model, context window, tokens, AI credits, monthly quota pace, and git state right in the terminal—without interrupting your workflow.
 
 ![Windows](https://img.shields.io/badge/platform-Windows-blue)
 ![PowerShell 7+](https://img.shields.io/badge/PowerShell-7%2B-5391FE)
@@ -16,11 +16,17 @@ D:\GITHUB\my-project | +100 -50 | Fix quota bar math | avatorl/copilot-cli-statu
 Credits: session 67 | MTD 1667/7000 (24%) left 5333 | Dec [quota calendar bar] 3.2d behind (160 credits) | [overage usage bar] 0/500 (0%)
 ```
 
-- **Line 1 – session:** model, context window fill, last-call and total tokens, API time vs. session time
-- **Line 2 – workspace:** folder, lines changed, session name, repo, sync state, branch and local changes
-- **Line 3 – credits:** credits this session and this month, a calendar showing your monthly quota pace, and overage budget
+- **Line 1 – session:** active model, context window fill, last-call and session tokens, and API time vs. total session time
+- **Line 2 – workspace:** working folder, lines added/removed, session name, repository, sync state, and branch changes
+- **Line 3 – credits:** credits used this session and month-to-date, a calendar showing your monthly quota pace, and overage budget
 
-It is lightweight (no extra modules), fast (quota data is cached), and safe: if anything fails, only that piece is hidden.
+### Why use it
+
+- **Pace your monthly quota:** see whether your credit burn is ahead of or behind the calendar month before you hit overage.
+- **Watch context pressure early:** spot when a session is approaching the context window limit or high token counts.
+- **Stay in flow:** check git branch, local edits, and upstream sync state without running extra commands.
+- **Fast and non-blocking:** zero external PowerShell modules, disk-cached quota lookups, and background git fetches.
+- **Safe by design:** if any data source is slow or unavailable, only that segment is hidden—the prompt never breaks.
 
 ## Reading it
 
@@ -42,7 +48,7 @@ It is lightweight (no extra modules), fast (quota data is cached), and safe: if 
 
 ## Install
 
-You need **Windows**, **[PowerShell 7+](https://github.com/PowerShell/PowerShell/releases)**, **Copilot CLI**, and a terminal with ANSI color and Unicode support.
+You need **Windows**, **[PowerShell 7+](https://github.com/PowerShell/PowerShell/releases)**, **Copilot CLI**, and a terminal with ANSI color and Unicode support. For live monthly quota and overage data, **[GitHub CLI (`gh`)](https://cli.github.com/)** authenticated to GitHub.com is also used (optional—without it, session and git segments still work).
 
 1. Clone the repo (only `statusline.ps1` and `statusline.cmd` are needed at runtime):
 
@@ -58,14 +64,14 @@ You need **Windows**, **[PowerShell 7+](https://github.com/PowerShell/PowerShell
      "experimental_flags": ["STATUS_LINE"],
      "statusLine": {
        "type": "command",
-       "command": "C:\\Users\\alex\\.copilot\\statusline\\statusline.cmd"
+       "command": "C:\\path\\to\\copilot-cli-statusline\\statusline.cmd"
      }
    }
    ```
 
 3. Restart Copilot CLI.
 
-If PowerShell 7 is not in `C:\Program Files\PowerShell\7\`, edit the path in `statusline.cmd`.
+`statusline.cmd` launches `pwsh.exe` with `statusline.ps1` because Copilot CLI's `statusLine.command` expects a `.cmd` or `.exe` on Windows. If PowerShell 7 is not in `C:\Program Files\PowerShell\7\`, edit the path in `statusline.cmd`.
 
 ## Customize
 
@@ -82,6 +88,16 @@ See [Segments](#segments) and [Settings](#settings) below for all options.
 ---
 
 # Technical reference
+
+## How it works
+
+The status line is a single, dependency-free PowerShell script (`statusline.ps1`) invoked via `statusline.cmd` on every Copilot CLI refresh:
+
+1. **Read stdin:** Reads the UTF-8 JSON payload piped by Copilot CLI (`Get-OptionalStdin` → `ConvertFrom-JsonObjectOrNull`). At session start this may be minimal (`context_window` only); later refreshes include model, workspace, cost, and token fields.
+2. **Gather local & remote state:**
+   - Resolves the workspace directory (`cwd` → `workspace.current_dir` → `Get-Location`) and queries local git state (`git remote`, `git status --porcelain=2 --branch`). Stale tracking refs trigger a detached background `git fetch` without blocking the current render.
+   - If any quota segment is enabled in the layout, reads the on-disk quota cache (`%LOCALAPPDATA%\copilot-cli-statusline\quota\quota.json`) and refreshes it from `https://api.github.com/copilot_internal/user` via `gh auth token` at most once per `QuotaCacheSeconds`.
+3. **Render lines:** Evaluates each configured segment in `$Line1Layout`, `$Line2Layout`, and `$Line3Layout`, drops any `null` or empty results, joins remaining segments with dim `|` separators, and writes non-empty lines to stdout as UTF-8 with ANSI escape sequences.
 
 ## Segments
 
