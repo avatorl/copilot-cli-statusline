@@ -315,9 +315,9 @@ function Get-LastCallTokensSegment($payload) {
     $out = ConvertTo-NullableInt $cw.last_call_output_tokens
     if ($null -eq $in -and $null -eq $out) { return $null }
     $parts = @()
-    if ($in -ne $null) { $parts += Format-ColoredToken 'last in' $in }
+    if ($in -ne $null) { $parts += Format-ColoredToken 'in' $in }
     if ($out -ne $null) { $parts += Format-ColoredToken 'out' $out }
-    return [string]::Join(' ', $parts)
+    return "$($script:dim)last call$rst $([string]::Join(' ', $parts))"
 }
 
 
@@ -942,7 +942,7 @@ function Get-ContextUsageSegment($payload) {
     return [string]::Join(" ", $segments)
 }
 
-# Builds cumulative token segment for line 1: "in 2.3M out 29K cached 5K".
+# Builds cumulative token segment for line 1: "session in 2.3M out 29K cached 5K".
 function Get-ContextSummary($payload) {
     if ($null -eq $payload -or $null -eq $payload.context_window) { return $null }
 
@@ -969,7 +969,7 @@ function Get-ContextSummary($payload) {
         $reason = Format-ColoredToken "reason" $reasoningTokens
         if ($reason) { $segments.Add($reason) }
     }
-    return [string]::Join(" ", $segments)
+    return "$($script:dim)session$rst $([string]::Join(' ', $segments))"
 }
 
 # Returns green "+N" bright red "-N" from cost.total_lines_added/removed (standard terminal colors).

@@ -11,7 +11,7 @@ A colorful, at-a-glance status line for [GitHub Copilot CLI](https://docs.github
 ## What you see
 
 ```text
-gpt-5.4 (high) | [context usage bar] 22% 400K | last in 42K out 3K | in 1.7M out 27K cached 97K | API 12m of 54m
+gpt-5.4 (high) | [context usage bar] 22% 400K | last call in 42K out 3K | session in 1.7M out 27K cached 97K | API 12m of 54m
 D:\GITHUB\my-project | +100 -50 | Fix quota bar math | avatorl/copilot-cli-statusline | 🟢 synced | main +1 ~2 ?3
 Credits: session 67 | MTD 1667/7000 (24%) left 5333 | [quota calendar bar] 3.2d behind (160 credits) | [overage usage bar] 0/500 (0%)
 ```
@@ -91,8 +91,8 @@ See [Segments](#segments) and [Settings](#settings) below for all options.
 |--------------|--------------|---------------|
 | `model` | 1 | Active model name in cyan. Hidden or control separators in the display name are replaced with plain spaces. |
 | `context_bar` | 1 | A 10-cell context usage bar, rounded percent, and window size. |
-| `last_call_tokens` | 1 | Input and output tokens for the most recent call. Hidden until the payload includes last-call counts. |
-| `tokens` | 1 | Total input, output, and cached tokens, where `cached` is cache reads plus cache writes. Reasoning tokens show as `reason N` and are hidden when 0. |
+| `last_call_tokens` | 1 | `last call` input and output tokens for the most recent call. Hidden until the payload includes last-call counts. |
+| `tokens` | 1 | `session` total input, output, and cached tokens, where `cached` is cache reads plus cache writes. Reasoning tokens show as `reason N` and are hidden when 0. |
 | `duration` | 1 | API time and session time, such as `API 12m of 54m`. The fallback is set by `DurationFallbackMode`. |
 | `path` | 2 | Working folder. Taken from `cwd`, then `workspace.current_dir`, then `Get-Location`. |
 | `lines_changed` | 2 | Lines added this session in green (`+N`) and removed in bright red (`-N`). |
