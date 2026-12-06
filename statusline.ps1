@@ -987,11 +987,9 @@ function Get-LinesChangedStats($payload) {
     return "$addedStr $removedStr"
 }
 
-# Resolves a GitHub token from supported env vars, plaintext Copilot config, or gh CLI.
+# Resolves a GitHub token from COPILOT_GITHUB_TOKEN, Copilot config, or gh CLI.
 function Get-GitHubAccessToken {
     if ($env:COPILOT_GITHUB_TOKEN) { return $env:COPILOT_GITHUB_TOKEN }
-    if ($env:GH_TOKEN) { return $env:GH_TOKEN }
-    if ($env:GITHUB_TOKEN) { return $env:GITHUB_TOKEN }
 
     $copilotCfgPath = Join-Path $env:USERPROFILE ".copilot\config.json"
     if (Test-Path $copilotCfgPath) {
