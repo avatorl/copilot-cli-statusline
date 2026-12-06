@@ -57,7 +57,7 @@ If PowerShell 7 is not in `C:\Program Files\PowerShell\7\`, edit the path in `st
 
 | Looks like | Meaning |
 |------------|---------|
-| Green `◆` / `▉` + `behind` | You are **under** pace – good |
+| Green `◆` / `▉` + `behind` | You have used fewer credits than the pace target; the credit hint is headroom to spend while getting back to pace |
 | Red `◆` / `▉` + `ahead` | You are **over** pace – slow down |
 | `on pace` | Right on target |
 | `◆` | Today |
@@ -124,7 +124,7 @@ In the examples, `[context usage bar]`, `[quota calendar bar]`, and `[overage us
 
 ### Quota pace
 
-The quota segment compares how much of the month has passed with how much of your credit quota you have used. The labels are deliberately inverted: **behind** pace is good and **ahead** of pace is bad.
+The quota segment compares how much of the month has passed with how much of your credit quota you have used. The labels are deliberately inverted: **behind** pace is good and **ahead** of pace is bad. Being behind means your usage is below the pace target, so you have room to use credits faster and still be on pace.
 
 | Symbol | Meaning |
 |--------|---------|
@@ -135,7 +135,7 @@ The quota segment compares how much of the month has passed with how much of you
 | Dark grey `▉` | A future day outside the pace deviation |
 | `🔴 quota exceeded` | Monthly quota is at or above 100% |
 
-If the API returns a monthly entitlement, the label adds a credit hint such as `(381 credits)`. For `behind` it is how far under pace you are, and for `ahead` it is how far over. The label color follows the credit delta, not the number of calendar days:
+If the API returns a monthly entitlement, the label adds a credit hint such as `(381 credits)`. For `behind` it is how many credits below the current pace target you are; for `ahead` it is how many credits above. This is pace headroom, not extra quota: `left` in the credits segment is the actual unused monthly quota. The label color follows the credit delta, not the number of calendar days:
 
 - **Green `behind`** when you are at least 1 credit under pace, even if that is less than a day.
 - **Red `ahead`** when you are at least 1 credit over pace.
