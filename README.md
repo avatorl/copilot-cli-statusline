@@ -11,9 +11,9 @@ A colorful, at-a-glance status line for [GitHub Copilot CLI](https://docs.github
 ## What you see
 
 ```text
-gpt-5.4 (high) | [context bar] 22% 400K | last in 42K out 3K | in 1.7M out 27K cached 97K | API 12m of 54m
+gpt-5.4 (high) | [context usage bar] 22% 400K | last in 42K out 3K | in 1.7M out 27K cached 97K | API 12m of 54m
 D:\GITHUB\my-project | +100 -50 | Fix quota bar math | avatorl/copilot-cli-statusline | 🟢 synced | main +1 ~2 ?3
-Credits: session 67 | MTD 1667/7000 (24%) left 5333 | [quota calendar] 3.2d behind (160 credits) | [overage] 0/500 (0%)
+Credits: session 67 | MTD 1667/7000 (24%) left 5333 | [quota calendar bar] 3.2d behind (160 credits) | [overage usage bar] 0/500 (0%)
 ```
 
 - **Line 1 – session:** model, context window fill, last-call and total tokens, API time vs. session time
@@ -104,17 +104,17 @@ See [Segments](#segments) and [Settings](#settings) below for all options.
 | `premium_requests_month` | Optional | Monthly credits used out of the total quota. |
 | `quota` | 3 | Monthly quota pace calendar. |
 | `quota_remaining` | Optional | Remaining monthly credits (`N left`). `premium_requests` already includes this. |
-| `overage` | 3 | `overage [bar] used/limit (N%)`. Ten `▉` cells colored by percentage used, with unused cells dark grey. Shown when overage is permitted. |
+| `overage` | 3 | `overage [overage usage bar] used/limit (N%)`. Ten `▉` cells colored by percentage used, with unused cells dark grey. Shown when overage is permitted. |
 
 If every quota segment (`premium_requests`, `premium_requests_month`, `quota`, `quota_remaining`, `overage`) is removed from all layouts, the script never calls the quota API.
 
 When quota lookup is unavailable, line 3 degrades gracefully:
 
 ```text
-Credits: session 67 | MTD ?/? | [quota calendar] 15/30
+Credits: session 67 | MTD ?/? | [quota calendar bar] 15/30
 ```
 
-In the examples, `[context bar]`, `[quota calendar]`, and `[overage]` stand in for the real Unicode/ANSI charts.
+In the examples, `[context usage bar]`, `[quota calendar bar]`, and `[overage usage bar]` stand in for the real Unicode/ANSI charts.
 
 ### Credits
 
