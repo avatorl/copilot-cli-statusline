@@ -124,24 +124,9 @@ In the examples, `[context usage bar]`, `[quota calendar bar]`, and `[overage us
 
 ### Quota pace
 
-The quota segment compares how much of the month has passed with how much of your credit quota you have used. The labels are deliberately inverted: **behind** pace is good and **ahead** of pace is bad. Being behind means your usage is below the pace target, so you have room to use credits faster and still be on pace.
+The pace target is linear across the calendar month. The script compares the percentage of quota used with the fraction of the month elapsed, including the current time of day. When entitlement data is available, the credit hint is the absolute difference from that target, rounded to the nearest credit with midpoint values rounded away from zero. A rounded difference of zero displays `on pace`; otherwise the sign of the difference determines the pace label and color. The displayed difference can be visible even when it is too small to add a colored calendar cell. This pace difference is not additional quota: `left` in the credits segment is the actual unused monthly quota.
 
-| Symbol | Meaning |
-|--------|---------|
-| Light grey `▉` | A past day outside the pace deviation |
-| Green `◆` / `▉` | Today (`◆`) and earlier days (`▉`) when you are behind pace |
-| Red `◆` / `▉` | Today (`◆`) and future days (`▉`) when you are ahead of pace |
-| Light grey `◆` | Today when you are on pace. It is dark grey when quota data is unavailable. |
-| Dark grey `▉` | A future day outside the pace deviation |
-| `🔴 quota exceeded` | Monthly quota is at or above 100% |
-
-If the API returns a monthly entitlement, the label adds a credit hint such as `(381 credits)`. For `behind` it is how many credits below the current pace target you are; for `ahead` it is how many credits above. This is pace headroom, not extra quota: `left` in the credits segment is the actual unused monthly quota. The label color follows the credit delta, not the number of calendar days:
-
-- **Green `behind`** when you are at least 1 credit under pace, even if that is less than a day.
-- **Red `ahead`** when you are at least 1 credit over pace.
-- **White `on pace`** only when the delta rounds to 0 credits. No number is shown then.
-
-Without quota data, the calendar shows a dim `day/month` indicator instead.
+The calendar always has one cell per day. Today uses `◆`; deviation colors spill into past cells when usage is below pace and future cells when usage is above pace. Cells outside the deviation remain grey. When usage data is unavailable, the calendar shows a dim `day/month` indicator. Quota is considered exceeded at 100% usage.
 
 ### Session name fitting
 
@@ -183,7 +168,6 @@ $DebugLog = $false
 | Overage bar | Green below 75%, yellow at 75% and above, red at 90% and above by default. The thresholds are configurable. |
 | Token values | Bright yellow at 10K+, yellow at 100K+, bright red at 1M+, red at 10M+. |
 | `cached` token value | Default text color. |
-| Quota pace | Light grey for past days, dark grey for future days, green when behind, red when ahead. |
 | Lines changed | Added lines green, removed lines bright red. |
 | Git sync | A green circle when fully synced and clean, and a dim circle for every other state. The status text uses the default value color; only the fully synced and clean `synced` is green. |
 
