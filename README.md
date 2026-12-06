@@ -202,10 +202,8 @@ A status line must never break your terminal:
 Quota segments call `https://api.github.com/copilot_internal/user`. The script looks for a token in this order:
 
 1. `COPILOT_GITHUB_TOKEN`
-2. `GH_TOKEN`
-3. `GITHUB_TOKEN`
-4. `~/.copilot/config.json` → `copilot_tokens`
-5. `gh auth token`
+2. `~/.copilot/config.json` → `copilot_tokens`
+3. `gh auth token`
 
 Windows Credential Manager is not read directly.
 
