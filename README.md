@@ -156,7 +156,7 @@ Examples:
 
 ## Understanding the Quota Pace Bar
 
-The quota segment compares **how much of the month has passed** with **how much premium quota you have used**.
+The quota segment compares **how much of the month has passed** with **how much of your credit quota you have used**.
 
 - **behind** = under quota pace (**good**)
 - **on pace** = close to target
@@ -241,6 +241,8 @@ You can:
 
 ### Available segment names
 
+`premium_requests` and `premium_requests_month` are legacy segment names retained for configuration compatibility; they display credit quota values on credit-based plans.
+
 | Segment name | Default line | What it shows |
 |--------------|--------------|---------------|
 | `model` | 1 | Active model name |
@@ -249,7 +251,7 @@ You can:
 | `tokens` | 1 | Input, output, cached, and reasoning token totals (reasoning hidden when 0) |
 | `duration` | 1 | `API X of Y` duration display, with configurable fallback behavior |
 | `premium_requests` | 3 | `Credits: session N \| MTD used/limit (N%) left N` |
-| `premium_requests_month` | Optional | Monthly premium requests used out of total |
+| `premium_requests_month` | Optional | Monthly credits used out of the total quota |
 | `quota` | 3 | Monthly quota pacing indicator |
 | `quota_remaining` | Optional | Remaining monthly credits (`N left`); already included in `premium_requests` by default |
 | `overage` | 3 | Ten-cell overage budget bar, `used/limit` count, and percentage |
@@ -299,7 +301,7 @@ echo $null | pwsh -NoProfile -File .\statusline.ps1
 
 For session-name fitting, run the long-name sample in a narrow terminal and then in a wide terminal. Confirm that the name is shorter in the narrow terminal, grows in the wide terminal, and does not split combined characters, CJK text, or emoji. Piped/noninteractive runs use the 50-text-element fallback when terminal width is unavailable.
 
-**Important:** those sample JSON payloads only control the session-side values. If the script can reach the quota API, the monthly premium-request count and quota pace still reflect your real account.
+**Important:** those sample JSON payloads only control the session-side values. If the script can reach the quota API, the monthly credit count and quota pace still reflect your real account.
 
 ## How Quota Lookup Works
 
@@ -399,7 +401,7 @@ Copilot CLI sends a JSON payload to stdin on each refresh. Two payload shapes ar
 | `cost.total_lines_added` | `int` | ✅ | Total lines added in this session |
 | `cost.total_lines_removed` | `int` | ✅ | Total lines removed in this session |
 | `cost.total_duration_ms` | `int` | ✅ | Total session wall-clock time in milliseconds |
-| `cost.total_premium_requests` | `int` | ○ | Premium request count for this session |
+| `cost.total_premium_requests` | `int` | ○ | Legacy premium request count for this session; not used for credits |
 
 ### `ai_used`
 
@@ -438,8 +440,8 @@ Copilot CLI sends a JSON payload to stdin on each refresh. Two payload shapes ar
 
 | Source | Used now | Meaning |
 |--------|----------|---------|
-| `quota_snapshots.premium_interactions.percent_remaining` | ✅ | Remaining premium quota percentage |
-| `quota_snapshots.premium_interactions.entitlement` | ✅ | Monthly credit/request budget used for monthly totals and pace hints |
+| `quota_snapshots.premium_interactions.percent_remaining` | ✅ | Remaining quota percentage |
+| `quota_snapshots.premium_interactions.entitlement` | ✅ | Monthly credit budget used for monthly totals and pace hints |
 | `quota_snapshots.premium_interactions.credits_used` | ✅ | Exact monthly credits used |
 | `quota_snapshots.premium_interactions.quota_remaining` | ✅ | Remaining monthly credits |
 | `quota_snapshots.premium_interactions.overage_count` | ✅ | Overage credits used |
