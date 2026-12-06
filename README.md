@@ -199,13 +199,7 @@ A status line must never break your terminal:
 
 ## Quota lookup
 
-Quota segments call `https://api.github.com/copilot_internal/user`. The script looks for a token in this order:
-
-1. `COPILOT_GITHUB_TOKEN`
-2. `~/.copilot/config.json` → `copilot_tokens`
-3. `gh auth token`
-
-Windows Credential Manager is not read directly.
+Quota segments call `https://api.github.com/copilot_internal/user`. The script gets its token only through `gh auth token`, so the GitHub CLI must be installed and authenticated to GitHub.com for live quota data. The script does not read token environment variables, Copilot config, or Windows Credential Manager directly.
 
 - Quota lookup is optional; everything else works without it.
 - Quota segments render even with a minimal or empty payload, because their data comes from the API.

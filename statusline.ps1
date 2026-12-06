@@ -987,31 +987,8 @@ function Get-LinesChangedStats($payload) {
     return "$addedStr $removedStr"
 }
 
-# Resolves a GitHub token from COPILOT_GITHUB_TOKEN, Copilot config, or gh CLI.
+# Resolves a GitHub token through the GitHub CLI.
 function Get-GitHubAccessToken {
-    if ($env:COPILOT_GITHUB_TOKEN) { return $env:COPILOT_GITHUB_TOKEN }
-
-    $copilotCfgPath = Join-Path $env:USERPROFILE ".copilot\config.json"
-    if (Test-Path $copilotCfgPath) {
-        try {
-            $copilotCfg = Get-Content $copilotCfgPath -Raw | ConvertFrom-Json
-
-            if ($copilotCfg.last_logged_in_user -and $copilotCfg.copilot_tokens) {
-                $key = "$($copilotCfg.last_logged_in_user.host):$($copilotCfg.last_logged_in_user.login)"
-                if ($copilotCfg.copilot_tokens.PSObject.Properties.Name -contains $key) {
-                    $token = $copilotCfg.copilot_tokens.$key
-                    if ($token) { return $token }
-                }
-            }
-
-            if ($copilotCfg.copilot_tokens) {
-                foreach ($property in $copilotCfg.copilot_tokens.PSObject.Properties) {
-                    if ($property.Value) { return $property.Value }
-                }
-            }
-        } catch {}
-    }
-
     try {
         $gh = Get-Command gh -ErrorAction Stop
         $token = (& $gh.Source auth token 2>$null | Out-String).Trim()
