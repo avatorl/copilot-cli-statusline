@@ -197,14 +197,15 @@ A status line must never break your terminal:
 - If the payload is missing or invalid, the script still renders what it can from the quota API and local git state.
 - Quota responses are cached on disk. If the API is slow or down, the last known value is used, and the API is retried at most once per cache interval.
 
-## Quota lookup
+## Data sources
 
-Quota segments call `https://api.github.com/copilot_internal/user`. The script gets its token only through `gh auth token`, so the GitHub CLI must be installed and authenticated to GitHub.com for live quota data. The script does not read token environment variables, Copilot config, or Windows Credential Manager directly.
+The status line combines data from Copilot CLI, the local workspace, Git, and the Copilot quota API:
 
-- Quota lookup is optional; everything else works without it.
-- Quota segments render even with a minimal or empty payload, because their data comes from the API.
-- Responses are cached at `%LOCALAPPDATA%\copilot-cli-statusline\quota\quota.json` for `QuotaCacheSeconds` (default 120). A fresh cache hit makes no network call, and a failed live call falls back to the cache.
-- Live calls are throttled with a `quota.attempt` marker in the same folder. When the network, token, or API is unavailable, the script waits `QuotaCacheSeconds` before retrying instead of hitting the API timeout on every refresh.
+- **Copilot session:** Copilot CLI pipes a JSON payload to the script on each refresh. It supplies the active model, context-window usage, token counts, session credits, API and session durations, lines changed, session name, and workspace path.
+- **Workspace and Git:** The workspace path comes from the payload (`cwd` or `workspace.current_dir`), with the current directory as a fallback. Git status, branch and upstream information come from the local repository; the displayed repository name comes from its `origin` remote. See [Git](#git) for details.
+- **Monthly quota and overage:** The script fetches usage, entitlement, remaining quota, and overage data from `https://api.github.com/copilot_internal/user`. It gets the authentication token by running `gh auth token`, which uses the active GitHub CLI account. The GitHub CLI must be installed and authenticated to GitHub.com for live quota data.
+
+Quota lookup is optional. Responses are cached at `%LOCALAPPDATA%\copilot-cli-statusline\quota\quota.json` for `QuotaCacheSeconds` (default 120); a failed API call uses the last cached response when available. Live calls are throttled with a `quota.attempt` marker in the same folder, so an unavailable network, token, or API does not cause a request on every refresh.
 
 | API field (`quota_snapshots.premium_interactions.*`) | Purpose |
 |------------------------------------------------------|---------|
