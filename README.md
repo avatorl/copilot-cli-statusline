@@ -17,7 +17,7 @@ The script reads a small JSON payload that Copilot CLI pipes in on every refresh
 ![PowerShell 7+](https://img.shields.io/badge/PowerShell-7%2B-5391FE)
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 
-<img width="1905" height="181" alt="Status line screenshot" src="./assets/readme-statusline.png" />
+<img width="1915" height="120" alt="Status line screenshot" src="./assets/readme-statusline.png" />
 
 ## Reliability
 
