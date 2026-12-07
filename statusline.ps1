@@ -26,7 +26,7 @@ $QuotaCacheSeconds = 120
 $QuotaApiTimeoutSeconds = 4
 #
 # Duration fallback config:
-#   show-available = show "API X of Y" when both values exist, otherwise show whichever exists
+#   show-available = show API and session durations when both exist, otherwise whichever exists
 #   require-both   = hide the duration segment unless both API and total durations exist
 $DurationFallbackMode = 'show-available'
 # Text-element cap used only when the terminal width is unavailable.
@@ -91,7 +91,7 @@ $Line3Layout = @(
 #
 # Renders up to three configurable status lines from Copilot's JSON payload piped to stdin.
 #
-# LINE 1: model | context bar % size | last-call tokens | in/out/cached tokens | duration
+# LINE 1: model | context bar % size | Tokens: last-call and session tokens | Time: API and session durations
 #         (configurable — see $Line1Layout above)
 # LINE 2: cwd path | +lines -lines | session name | repo name | git sync | git detail
 #         (configurable — see $Line2Layout above)
@@ -837,7 +837,7 @@ function Get-SessionCreditsUsed($payload) {
     return $null
 }
 
-# Returns formatted duration string from cost.total_api_duration_ms and cost.total_duration_ms.
+# Returns formatted API and session durations from cost.total_api_duration_ms and cost.total_duration_ms.
 function Get-TotalDurationDisplay($payload) {
     if ($payload -and $payload.cost) {
         $apiMs = ConvertTo-NullableInt $payload.cost.total_api_duration_ms
@@ -848,11 +848,11 @@ function Get-TotalDurationDisplay($payload) {
         $mode = [string]$script:DurationFallbackMode
 
         if ($apiStr -and $totalStr) {
-            return "$dim" + "API" + "$rst " + "$cyan$apiStr$rst $dim" + "of" + "$rst $totalStr"
+            return "$dim" + "API" + "$rst $cyan$apiStr$rst $dim" + "session" + "$rst $totalStr"
         }
 
         if ($mode -eq 'require-both') { return $null }
-        if ($totalStr) { return $totalStr }
+        if ($totalStr) { return "$dim" + "session" + "$rst $totalStr" }
         if ($apiStr) { return "$dim" + "API" + "$rst " + "$cyan$apiStr$rst" }
     }
     return $null
@@ -1389,11 +1389,18 @@ function Resolve-Segment([string]$name) {
 function Build-StatusLine([object[]]$layout) {
     $segments = New-Object System.Collections.Generic.List[string]
     $sessionNameIndex = -1
+    $tokensHeaderAdded = $false
     foreach ($name in $layout) {
         if ([string]::IsNullOrWhiteSpace($name)) { continue }
         $value = $null
         try { $value = Resolve-Segment ([string]$name) } catch { $value = $null }
         if ($null -ne $value -and -not [string]::IsNullOrWhiteSpace([string]$value)) {
+            if ($name -in @('last_call_tokens', 'tokens') -and -not $tokensHeaderAdded) {
+                $value = "$($script:white)Tokens:$($script:rst) $value"
+                $tokensHeaderAdded = $true
+            } elseif ($name -eq 'duration') {
+                $value = "$($script:white)Time:$($script:rst) $value"
+            }
             if ($name -eq 'session_name') { $sessionNameIndex = $segments.Count }
             $segments.Add([string]$value)
         }

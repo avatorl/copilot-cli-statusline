@@ -11,12 +11,12 @@ A colorful, at-a-glance status line for [GitHub Copilot CLI](https://docs.github
 ## What you see
 
 ```text
-gpt-5.4 (high) | [context usage bar] 22% 400K | last call in 42K out 3K | session in 1.7M out 27K cached 97K | API 12m of 54m
+gpt-5.4 (high) | [context usage bar] 22% 400K | Tokens: last call in 42K out 3K | session in 1.7M out 27K cached 97K | Time: API 12m session 54m
 D:\GITHUB\my-project | +100 -50 | Fix quota bar math | avatorl/copilot-cli-statusline | 🟢 synced | main +1 ~2 ?3
 Credits: session 67 | MTD 1667/7000 (24%) left 5333 | Dec [quota calendar bar] 3.2d behind (160 credits) | [overage usage bar] 0/500 (0%)
 ```
 
-- **Line 1 – session:** active model, context window fill, last-call and session tokens, and API time vs. total session time
+- **Line 1 – session:** active model, context window fill, last-call and session tokens, and API and total session time
 - **Line 2 – workspace:** working folder, lines added/removed, session name, repository, sync state, and branch changes
 - **Line 3 – credits:** credits used this session and month-to-date, a calendar showing your monthly quota pace, and overage budget
 
@@ -108,8 +108,8 @@ The status line is a single, dependency-free PowerShell script (`statusline.ps1`
 | `model` | 1 | Active model name in cyan. Hidden or control separators in the display name are replaced with plain spaces. |
 | `context_bar` | 1 | A 10-cell context usage bar, rounded percent, and window size. |
 | `last_call_tokens` | 1 | `last call` input and output tokens for the most recent call. Hidden until the payload includes last-call counts. |
-| `tokens` | 1 | `session` total input, output, and cached tokens, where `cached` is cache reads plus cache writes. Reasoning tokens show as `reason N` and are hidden when 0. |
-| `duration` | 1 | API time and session time, such as `API 12m of 54m`. The fallback is set by `DurationFallbackMode`. |
+| `tokens` | 1 | `Tokens:` section header and `session` total input, output, and cached tokens, where `cached` is cache reads plus cache writes. Reasoning tokens show as `reason N` and are hidden when 0. The header appears before the first available token segment. |
+| `duration` | 1 | `Time:` section header, API duration, and session duration, such as `Time: API 12m session 54m`. The fallback is set by `DurationFallbackMode`. |
 | `path` | 2 | Working folder. Taken from `cwd`, then `workspace.current_dir`, then `Get-Location`. |
 | `lines_changed` | 2 | Lines added this session in green (`+N`) and removed in bright red (`-N`). |
 | `session_name` | 2 | Copilot session title, normalized to safe single-line text. See [Session name fitting](#session-name-fitting). |
@@ -170,7 +170,7 @@ $DebugLog = $false
 | `GitFetchLockTimeoutSeconds` | How old a background-fetch lock must be before it counts as stale. |
 | `QuotaCacheSeconds` | How long the on-disk quota cache stays fresh. The API is not called within this window, and live calls (including failed ones) happen at most once per interval. |
 | `QuotaApiTimeoutSeconds` | Timeout for the live quota call. On failure, the cached value is used if one exists. |
-| `DurationFallbackMode` | `show-available` shows API-only or total-only values. `require-both` hides `duration` unless both values exist. |
+| `DurationFallbackMode` | `show-available` shows API-only or session-only values. `require-both` hides `duration` unless both values exist. |
 | `SessionNameMaxLength` | Cap for `session_name`, in text elements. Used only when the terminal width is unavailable. |
 | `OverageWarningPercent` / `OverageCriticalPercent` | Thresholds for the yellow and red overage bar. |
 | `DebugLog` | When `$true`, appends raw stdin payloads to `statusline.stdin.log` next to the script. |
