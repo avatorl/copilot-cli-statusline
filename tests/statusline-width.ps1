@@ -20,6 +20,7 @@ $segmentSeparator = " $([char]27)[2m|$([char]27)[0m "
 $SessionNameMaxLength = 50
 $script:values = @{}
 $script:windowWidth = $null
+$gitRemoteData = $null
 function Resolve-Segment([string]$name) { return $script:values[$name] }
 function Get-StatusLineWindowWidth { return $script:windowWidth }
 
@@ -47,5 +48,26 @@ Assert-Line 'D:\work | abcd…' @('path', 'session_name', 'repo_name') 15
 $script:values = @{ repo_name = "owner/界e$([char]0x0301)xyzABC" }
 Assert-Line "owner/界e$([char]0x0301)..." @('repo_name') 12
 Assert-Line '...' @('repo_name') 3
+
+$script:values = @{ path = 'D:\work'; repo_name = 'avatorl/copilot-cli-statusline'; session_name = 'session' }
+$gitRemoteData = [PSCustomObject]@{ Host = 'github.com'; OwnerRepo = $script:values.repo_name }
+$script:windowWidth = 31
+$line = Build-StatusLine @('path', 'repo_name')
+$open = "`e]8;;https://github.com/avatorl/copilot-cli-statusline`e\"
+$close = "`e]8;;`e\"
+if (-not $line.Contains("${open}avatorl/copilot-cl...${close}")) { throw "Missing or incorrect hyperlink: $line" }
+$script:windowWidth = 19
+$line = Build-StatusLine @('path', 'repo_name', 'session_name')
+if ($line.Contains($open)) { throw 'Removed repository must not leave a hyperlink.' }
+$script:windowWidth = 15
+$line = Build-StatusLine @('session_name', 'repo_name')
+if (-not $line.Contains($open)) { throw 'Repository hyperlink was lost after fitting the session name.' }
+$gitRemoteData.Host = 'example.com'
+$line = Build-StatusLine @('repo_name')
+if ($line.Contains(']8;;')) { throw 'Non-GitHub remotes must remain plain text.' }
+$gitRemoteData.Host = 'github.com'
+$gitRemoteData.OwnerRepo = "owner/repo`e]8;;https://example.com"
+$line = Build-StatusLine @('repo_name')
+if ($line.Contains(']8;;')) { throw 'Invalid repository names must not become hyperlinks.' }
 
 Write-Output 'Status line width checks passed.'

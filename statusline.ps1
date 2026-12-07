@@ -1442,6 +1442,7 @@ function Build-StatusLine([object[]]$layout) {
                     } else {
                         $segments.RemoveAt($repoNameIndex)
                         if ($sessionNameIndex -gt $repoNameIndex) { $sessionNameIndex-- }
+                        $repoNameIndex = -1
                     }
                 }
             }
@@ -1471,8 +1472,16 @@ function Build-StatusLine([object[]]$layout) {
                 $segments[$sessionNameIndex] = $fittedName
             } else {
                 $segments.RemoveAt($sessionNameIndex)
+                if ($repoNameIndex -gt $sessionNameIndex) { $repoNameIndex-- }
             }
         } catch {}
+    }
+
+    if ($repoNameIndex -ge 0 -and $gitRemoteData -and
+        $gitRemoteData.Host -eq 'github.com' -and
+        $gitRemoteData.OwnerRepo -cmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
+        $url = "https://github.com/$($gitRemoteData.OwnerRepo)"
+        $segments[$repoNameIndex] = "`e]8;;$url`e\$($segments[$repoNameIndex])`e]8;;`e\"
     }
 
     try { return Join-StatusSegments $segments.ToArray() } catch { return $null }
