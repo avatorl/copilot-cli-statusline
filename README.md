@@ -6,7 +6,7 @@ A colorful, at-a-glance status line for [GitHub Copilot CLI](https://docs.github
 ![PowerShell 7+](https://img.shields.io/badge/PowerShell-7%2B-5391FE)
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 
-<img width="1677" height="118" alt="Status line screenshot" src="./assets/readme-statusline.png" />
+<img width="1901" height="118" alt="Status line screenshot" src="./assets/readme-statusline.png" />
 
 ## What you see
 
