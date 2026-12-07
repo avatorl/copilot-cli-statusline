@@ -110,7 +110,7 @@ The status line is a single, dependency-free PowerShell script (`statusline.ps1`
 | `last_call_tokens` | 1 | `last call` input and output tokens for the most recent call. Hidden until the payload includes last-call counts. |
 | `tokens` | 1 | `Tokens:` section header and `session` total input, output, and cached tokens, where `cached` is cache reads plus cache writes. Reasoning tokens show as `reason N` and are hidden when 0. The header appears before the first available token segment. |
 | `duration` | 1 | `Time:` section header, API duration, and session duration, such as `Time: API 12m session 54m`. The fallback is set by `DurationFallbackMode`. |
-| `path` | 2 | Working folder. Taken from `cwd`, then `workspace.current_dir`, then `Get-Location`. |
+| `path` | 2 | Working folder. Taken from `cwd`, then `workspace.current_dir`, then `Get-Location`. Absolute Windows paths link to the folder in VS Code Insiders by default, or VS Code when `$WorkspaceEditor` is `stable`. Terminal hyperlinks and the selected editor's URI handler must be supported. |
 | `lines_changed` | 2 | Lines added this session in green (`+N`) and removed in bright red (`-N`). |
 | `session_name` | 2 | Copilot session title, normalized to safe single-line text. See [Session name fitting](#session-name-fitting). |
 | `repo_name` | 2 | `owner/repo` from the `origin` remote, right-trimmed with `...` when needed to fit the line. GitHub.com repositories have a clickable terminal hyperlink when supported. Hidden outside git repos or when there is no `origin`. |
@@ -159,6 +159,7 @@ $QuotaCacheSeconds = 120
 $QuotaApiTimeoutSeconds = 4
 $DurationFallbackMode = 'show-available'
 $SessionNameMaxLength = 50
+$WorkspaceEditor = 'insiders'
 $OverageWarningPercent = 75
 $OverageCriticalPercent = 90
 $DebugLog = $false
@@ -172,6 +173,7 @@ $DebugLog = $false
 | `QuotaApiTimeoutSeconds` | Timeout for the live quota call. On failure, the cached value is used if one exists. |
 | `DurationFallbackMode` | `show-available` shows API-only or session-only values. `require-both` hides `duration` unless both values exist. |
 | `SessionNameMaxLength` | Cap for `session_name`, in text elements. Used only when the terminal width is unavailable. |
+| `WorkspaceEditor` | Editor for workspace path links: `insiders` (default) or `stable` (VS Code). |
 | `OverageWarningPercent` / `OverageCriticalPercent` | Thresholds for the yellow and red overage bar. |
 | `DebugLog` | When `$true`, appends raw stdin payloads to `statusline.stdin.log` next to the script. |
 
