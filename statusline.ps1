@@ -776,6 +776,27 @@ function Fit-SessionNameToWidth([string]$value, [object]$columnBudget) {
     }
 }
 
+# Fits the repository name to a terminal-cell budget with an ASCII ellipsis.
+function Fit-RepoNameToWidth([string]$value, [int]$budget) {
+    if ($budget -lt 3) { return $null }
+    $width = Get-StatusLineCellWidth $value
+    if ($null -eq $width) { return $null }
+    if ($width -le $budget) { return $value }
+
+    $starts = [Globalization.StringInfo]::ParseCombiningCharacters($value)
+    $prefixWidth = 0
+    $end = 0
+    for ($index = 0; $index -lt $starts.Length; $index++) {
+        $start = $starts[$index]
+        $length = if (($index + 1) -lt $starts.Length) { $starts[$index + 1] - $start } else { $value.Length - $start }
+        $elementWidth = Get-StatusLineTextElementWidth $value.Substring($start, $length)
+        if ($null -eq $elementWidth -or ($prefixWidth + $elementWidth) -gt ($budget - 3)) { break }
+        $prefixWidth += $elementWidth
+        $end = $start + $length
+    }
+    return $value.Substring(0, $end) + '...'
+}
+
 # Returns the current console width when it is positive and available.
 function Get-StatusLineWindowWidth {
     try {
@@ -1389,6 +1410,7 @@ function Resolve-Segment([string]$name) {
 function Build-StatusLine([object[]]$layout) {
     $segments = New-Object System.Collections.Generic.List[string]
     $sessionNameIndex = -1
+    $repoNameIndex = -1
     $tokensHeaderAdded = $false
     foreach ($name in $layout) {
         if ([string]::IsNullOrWhiteSpace($name)) { continue }
@@ -1402,8 +1424,28 @@ function Build-StatusLine([object[]]$layout) {
                 $value = "$($script:white)Time:$($script:rst) $value"
             }
             if ($name -eq 'session_name') { $sessionNameIndex = $segments.Count }
+            if ($name -eq 'repo_name') { $repoNameIndex = $segments.Count }
             $segments.Add([string]$value)
         }
+    }
+
+    if ($repoNameIndex -ge 0) {
+        try {
+            $windowWidth = Get-StatusLineWindowWidth
+            if ($null -ne $windowWidth) {
+                $lineWidth = Get-StatusLineCellWidth (Join-StatusSegments $segments.ToArray())
+                $repoWidth = Get-StatusLineCellWidth $segments[$repoNameIndex]
+                if ($null -ne $lineWidth -and $null -ne $repoWidth -and $lineWidth -gt $windowWidth) {
+                    $fittedRepo = Fit-RepoNameToWidth $segments[$repoNameIndex] ($repoWidth - ($lineWidth - $windowWidth))
+                    if ($fittedRepo) {
+                        $segments[$repoNameIndex] = $fittedRepo
+                    } else {
+                        $segments.RemoveAt($repoNameIndex)
+                        if ($sessionNameIndex -gt $repoNameIndex) { $sessionNameIndex-- }
+                    }
+                }
+            }
+        } catch {}
     }
 
     if ($sessionNameIndex -ge 0) {

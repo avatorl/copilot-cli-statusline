@@ -113,7 +113,7 @@ The status line is a single, dependency-free PowerShell script (`statusline.ps1`
 | `path` | 2 | Working folder. Taken from `cwd`, then `workspace.current_dir`, then `Get-Location`. |
 | `lines_changed` | 2 | Lines added this session in green (`+N`) and removed in bright red (`-N`). |
 | `session_name` | 2 | Copilot session title, normalized to safe single-line text. See [Session name fitting](#session-name-fitting). |
-| `repo_name` | 2 | `owner/repo` from the `origin` remote. Hidden outside git repos or when there is no `origin`. |
+| `repo_name` | 2 | `owner/repo` from the `origin` remote, right-trimmed with `...` when needed to fit the line. Hidden outside git repos or when there is no `origin`. |
 | `git_sync` | 2 | Sync state against the local tracking ref, plus working-tree dirtiness. See [Git](#git). |
 | `git_detail` | 2 | Branch name and conflict (`!`), staged (`+`), unstaged (`~`), and untracked (`?`) counts. |
 | `premium_requests` | 3 | `Credits: session N \| MTD used/limit (N%) left N`. |
@@ -146,7 +146,7 @@ The calendar always has one cell per day. Today uses `◆`; deviation colors spi
 
 ### Session name fitting
 
-The name is fitted to the terminal columns left after the other line-two segments and separators. When it is too long, it ends with `…`. Unicode text elements are never split: CJK and emoji take two cells, and combining marks take zero. `$SessionNameMaxLength` (50 text elements) is used only when the terminal width is unavailable, for example in piped runs.
+When the terminal width is available, `repo_name` is right-trimmed with `...` first if the line would wrap; it is omitted if there is not enough room for the ellipsis. The session name is then fitted to the remaining columns and ends with `…` if truncated. Unicode text elements are never split: CJK and emoji take two cells, and combining marks take zero. Other segments are not shortened, so a line can still wrap if they alone exceed the terminal width. When the width is unavailable, `repo_name` is unchanged and `$SessionNameMaxLength` (50 text elements) caps the session name.
 
 ## Settings
 
@@ -240,7 +240,7 @@ The git segments use the working folder, preferring `workspace.current_dir` when
 
 ## Local testing
 
-There is no automated test suite. To test, pipe sample payloads into the script:
+Run the width-fitting checks with `pwsh -NoProfile -File .\tests\statusline-width.ps1`. To test the full script, pipe sample payloads into it:
 
 ```powershell
 # Full payload
