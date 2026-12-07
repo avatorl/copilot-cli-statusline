@@ -18,6 +18,7 @@ foreach ($name in $functionNames) {
 
 $segmentSeparator = " $([char]27)[2m|$([char]27)[0m "
 $SessionNameMaxLength = 50
+$WorkspaceEditor = 'insiders'
 $script:values = @{}
 $script:windowWidth = $null
 $gitRemoteData = $null
@@ -27,6 +28,7 @@ function Get-StatusLineWindowWidth { return $script:windowWidth }
 function Assert-Line([string]$expected, [object[]]$layout, [object]$width) {
     $script:windowWidth = $width
     $actual = Remove-StatusLineAnsiSgr (Build-StatusLine $layout)
+    $actual = [regex]::Replace($actual, "`e\]8;;.*?`e\\", '')
     if ($actual -cne $expected) { throw "Expected '$expected', got '$actual' (width $width)" }
     if ($null -ne $width -and (Get-StatusLineCellWidth $actual) -gt $width) {
         throw "Line exceeds width $width`: $actual"
@@ -69,5 +71,24 @@ $gitRemoteData.Host = 'github.com'
 $gitRemoteData.OwnerRepo = "owner/repo`e]8;;https://example.com"
 $line = Build-StatusLine @('repo_name')
 if ($line.Contains(']8;;')) { throw 'Invalid repository names must not become hyperlinks.' }
+
+$gitRemoteData = $null
+$script:windowWidth = $null
+$script:values = @{ path = 'D:\work space\#project' }
+$line = Build-StatusLine @('path')
+$expected = "`e]8;;vscode-insiders://file/D:/work%20space/%23project`e\D:\work space\#project`e]8;;`e\"
+if ($line -cne $expected) { throw "Incorrect folder hyperlink: $line" }
+$script:values.path = '\\server\share\my folder'
+$line = Build-StatusLine @('path')
+$expected = "`e]8;;vscode-insiders://file//server/share/my%20folder`e\\\server\share\my folder`e]8;;`e\"
+if ($line -cne $expected) { throw "Incorrect UNC folder hyperlink: $line" }
+$WorkspaceEditor = 'stable'
+$script:values.path = 'D:\work space\#project'
+$line = Build-StatusLine @('path')
+$expected = "`e]8;;vscode://file/D:/work%20space/%23project`e\D:\work space\#project`e]8;;`e\"
+if ($line -cne $expected) { throw "Incorrect VS Code folder hyperlink: $line" }
+$script:values.path = 'relative\folder'
+$line = Build-StatusLine @('path')
+if ($line -cne 'relative\folder') { throw 'Relative paths must remain plain text.' }
 
 Write-Output 'Status line width checks passed.'
