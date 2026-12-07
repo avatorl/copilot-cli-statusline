@@ -31,9 +31,6 @@ $QuotaApiTimeoutSeconds = 4
 $DurationFallbackMode = 'show-available'
 # Text-element cap used only when the terminal width is unavailable.
 $SessionNameMaxLength = 50
-# Editor for clickable workspace paths: 'insiders' or 'stable'.
-[ValidateSet('insiders', 'stable')]
-$WorkspaceEditor = 'insiders'
 #
 # Overage bar color thresholds (%):
 $OverageWarningPercent = 75
@@ -1414,7 +1411,6 @@ function Build-StatusLine([object[]]$layout) {
     $segments = New-Object System.Collections.Generic.List[string]
     $sessionNameIndex = -1
     $repoNameIndex = -1
-    $pathIndex = -1
     $tokensHeaderAdded = $false
     foreach ($name in $layout) {
         if ([string]::IsNullOrWhiteSpace($name)) { continue }
@@ -1429,7 +1425,6 @@ function Build-StatusLine([object[]]$layout) {
             }
             if ($name -eq 'session_name') { $sessionNameIndex = $segments.Count }
             if ($name -eq 'repo_name') { $repoNameIndex = $segments.Count }
-            if ($name -eq 'path') { $pathIndex = $segments.Count }
             $segments.Add([string]$value)
         }
     }
@@ -1447,7 +1442,6 @@ function Build-StatusLine([object[]]$layout) {
                     } else {
                         $segments.RemoveAt($repoNameIndex)
                         if ($sessionNameIndex -gt $repoNameIndex) { $sessionNameIndex-- }
-                        if ($pathIndex -gt $repoNameIndex) { $pathIndex-- }
                         $repoNameIndex = -1
                     }
                 }
@@ -1479,20 +1473,8 @@ function Build-StatusLine([object[]]$layout) {
             } else {
                 $segments.RemoveAt($sessionNameIndex)
                 if ($repoNameIndex -gt $sessionNameIndex) { $repoNameIndex-- }
-                if ($pathIndex -gt $sessionNameIndex) { $pathIndex-- }
             }
         } catch {}
-    }
-
-    if ($pathIndex -ge 0 -and $segments[$pathIndex] -match '^(?:[A-Za-z]:\\|\\\\[^\\]+\\[^\\]+)' -and
-        $segments[$pathIndex] -notmatch '[\x00-\x1f\x7f]') {
-        $pathUri = $null
-        if ([System.Uri]::TryCreate($segments[$pathIndex], [System.UriKind]::Absolute, [ref]$pathUri) -and $pathUri.IsFile) {
-            $uriPath = if ($pathUri.IsUnc) { "//$($pathUri.Host)$($pathUri.AbsolutePath)" } else { "/$($pathUri.AbsolutePath.TrimStart('/'))" }
-            $scheme = if ($WorkspaceEditor -eq 'stable') { 'vscode' } else { 'vscode-insiders' }
-            $url = "${scheme}://file$uriPath"
-            $segments[$pathIndex] = "`e]8;;$url`e\$($segments[$pathIndex])`e]8;;`e\"
-        }
     }
 
     if ($repoNameIndex -ge 0 -and $gitRemoteData -and
