@@ -113,7 +113,7 @@ The status line is a single, dependency-free PowerShell script (`statusline.ps1`
 | `path` | 2 | Working folder. Taken from `cwd`, then `workspace.current_dir`, then `Get-Location`. |
 | `lines_changed` | 2 | Lines added this session in green (`+N`) and removed in bright red (`-N`). |
 | `session_name` | 2 | Copilot session title, normalized to safe single-line text. See [Session name fitting](#session-name-fitting). |
-| `repo_name` | 2 | `owner/repo` from the `origin` remote, right-trimmed with `...` when needed to fit the line. Hidden outside git repos or when there is no `origin`. |
+| `repo_name` | 2 | `owner/repo` from the `origin` remote, right-trimmed with `...` when needed to fit the line. GitHub.com repositories have a clickable terminal hyperlink when supported. Hidden outside git repos or when there is no `origin`. |
 | `git_sync` | 2 | Sync state against the local tracking ref, plus working-tree dirtiness. See [Git](#git). |
 | `git_detail` | 2 | Branch name and conflict (`!`), staged (`+`), unstaged (`~`), and untracked (`?`) counts. |
 | `premium_requests` | 3 | `Credits: session N \| MTD used/limit (N%) left N`. |
