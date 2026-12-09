@@ -29,8 +29,8 @@ $QuotaApiTimeoutSeconds = 4
 #   show-available = show API and session durations when both exist, otherwise whichever exists
 #   require-both   = hide the duration segment unless both API and total durations exist
 $DurationFallbackMode = 'show-available'
-# Set to $true to show "Tokens:", "Time:", and "Credits:" segment prefixes.
-$ShowSectionLabels = $false
+# Set to $false to hide "Tokens:", "Time:", and "Credits:" segment prefixes.
+$ShowSectionLabels = $true
 # Fallback session-name cap used when the terminal width is unavailable.
 $SessionNameMaxLength = 50
 $StatusLineMinimumVisibleTextElements = 50
