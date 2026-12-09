@@ -56,7 +56,8 @@ $script:values = @{ path = 'D:\very-long-workspace-path'; session_name = 'sessio
 Assert-Line 'D:\very-long-worksp... | session | +1 -1' @('path', 'session_name', 'lines_changed') 40
 
 $script:values = @{ path = 'D:\work'; session_name = ('s' * 60); lines_changed = '+1 -1' }
-Assert-Line ('D:\work | ' + ('s' * 49) + '… | +1 -1') @('path', 'session_name', 'lines_changed') 100
+Assert-Line ('D:\work | ' + ('s' * 60) + ' | +1 -1') @('path', 'session_name', 'lines_changed') 100
+Assert-Line ('D:\work | ' + ('s' * 49) + '… | +1 -1') @('path', 'session_name', 'lines_changed') $null
 
 $script:values = @{ path = 'D:\work'; repo_name = 'long/repository'; session_name = 'abcdefghij' }
 Assert-Line '... | abcdefgh…' @('path', 'repo_name', 'session_name') 15

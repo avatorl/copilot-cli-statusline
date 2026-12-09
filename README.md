@@ -149,7 +149,7 @@ The calendar always has one cell per day. Today uses `◆`; deviation colors spi
 
 ### Session name fitting
 
-The workspace path, session name, and repository name use dark grey text. When the terminal width is available, the workspace path is shortened with `...` only when needed to keep line 2 on one line. The session name is capped at `$SessionNameMaxLength` text elements (50 by default), then fitted to the remaining width with `…` if needed. On line 3, the repository name remains unchanged when the full Git line fits; otherwise it is shortened with `...` to keep the line on one row. Unicode text elements are never split: CJK and emoji take two cells, and combining marks take zero. When terminal width is unavailable, the session-name cap still applies.
+The workspace path, session name, and repository name use dark grey text. When terminal width is available, the workspace path is shortened with `...` only when needed, and the session name is fitted to the remaining space so line 2 stays on one row. The name is truncated with `…` only if it cannot fit. On line 3, the repository name remains unchanged when the full Git line fits; otherwise it is shortened with `...` to keep the line on one row. Unicode text elements are never split: CJK and emoji take two cells, and combining marks take zero. When terminal width is unavailable, `$SessionNameMaxLength` (50 text elements) caps the session name.
 
 ## Settings
 
@@ -174,7 +174,7 @@ $DebugLog = $false
 | `QuotaCacheSeconds` | How long the on-disk quota cache stays fresh. The API is not called within this window, and live calls (including failed ones) happen at most once per interval. |
 | `QuotaApiTimeoutSeconds` | Timeout for the live quota call. On failure, the cached value is used if one exists. |
 | `DurationFallbackMode` | `show-available` shows API-only or session-only values. `require-both` hides `duration` unless both values exist. |
-| `SessionNameMaxLength` | Maximum length for `session_name`, in Unicode text elements. |
+| `SessionNameMaxLength` | Fallback cap for `session_name`, in Unicode text elements, used only when terminal width is unavailable. |
 | `OverageWarningPercent` / `OverageCriticalPercent` | Thresholds for the yellow and red overage bar. |
 | `DebugLog` | When `$true`, appends raw stdin payloads to `statusline.stdin.log` next to the script. |
 
