@@ -6,10 +6,11 @@ $ast = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [r
 if ($parseErrors.Count) { throw "Script parse errors: $parseErrors" }
 
 $functionNames = @(
-    'Get-StatusLineSeparator', 'Get-StatusLineSeparatorsWidth', 'Join-StatusSegments',
+    'Get-StatusLineSeparator', 'Join-StatusSegments',
     'Remove-StatusLineAnsiSgr', 'Test-StatusLineEmojiCodePoint',
     'Test-StatusLineWideCodePoint', 'Get-StatusLineTextElementWidth', 'Get-StatusLineCellWidth',
-    'Get-SessionNameFallback', 'Fit-SessionNameToWidth', 'Fit-RepoNameToWidth',
+    'Get-SessionNameFallback', 'Get-StatusLineMinimumFitWidth',
+    'Fit-SessionNameToWidth', 'Fit-RepoNameToWidth',
     'ConvertTo-NullableInt', 'Format-CompactTokens', 'Get-TokenAnsiColor',
     'Format-ColoredToken', 'Get-ContextSummary', 'Get-GitDetailSegment', 'Build-StatusLine'
 )
@@ -23,17 +24,18 @@ $segmentSeparator = " $([char]27)[2m|$([char]27)[0m "
 $script:dim = "$([char]27)[90m"
 $script:rst = "$([char]27)[0m"
 $SessionNameMaxLength = 50
+$StatusLineMinimumVisibleTextElements = 50
 $script:values = @{}
 $script:windowWidth = $null
 $gitRemoteData = $null
 function Resolve-Segment([string]$name) { return $script:values[$name] }
 function Get-StatusLineWindowWidth { return $script:windowWidth }
 
-function Assert-Line([string]$expected, [object[]]$layout, [object]$width) {
+function Assert-Line([string]$expected, [object[]]$layout, [object]$width, [switch]$AllowOverflow) {
     $script:windowWidth = $width
     $actual = Remove-StatusLineAnsiSgr (Build-StatusLine $layout)
     if ($actual -cne $expected) { throw "Expected '$expected', got '$actual' (width $width)" }
-    if ($null -ne $width -and (Get-StatusLineCellWidth $actual) -gt $width) {
+    if ($null -ne $width -and -not $AllowOverflow -and (Get-StatusLineCellWidth $actual) -gt $width) {
         throw "Line exceeds width $width`: $actual"
     }
 }
@@ -58,15 +60,21 @@ Assert-Line 'owner/repo | synced | main +1 staged ~2 unstaged ?3 untracked' @('r
 Assert-Line 'owner/... | synced | main +1 staged ~2 unstaged ?3 untracked' @('repo_name', 'git_sync', 'git_detail') 60
 
 $script:values = @{ path = 'D:\very-long-workspace-path'; session_name = 'session'; lines_changed = '+1 -1' }
-Assert-Line 'D:\very-long-worksp... | session | +1 -1' @('path', 'session_name', 'lines_changed') 40
+Assert-Line 'D:\very-long-workspace-path | session | +1 -1' @('path', 'session_name', 'lines_changed') 40 -AllowOverflow
 
 $script:values = @{ path = 'D:\work'; session_name = ('s' * 60); lines_changed = '+1 -1' }
-Assert-Line ('D:\work | ' + ('s' * 60) + ' | +1 -1') @('path', 'session_name', 'lines_changed') 100
+Assert-Line ('D:\work | ' + ('s' * 51) + '… | +1 -1') @('path', 'session_name', 'lines_changed') 70
 Assert-Line ('D:\work | ' + ('s' * 49) + '… | +1 -1') @('path', 'session_name', 'lines_changed') $null
 
+$script:values = @{ path = ('p' * 100); session_name = ('s' * 80); lines_changed = '+1 -1' }
+Assert-Line (('p' * 56) + '... | ' + ('s' * 49) + '… | +1 -1') @('path', 'session_name', 'lines_changed') 120
+
+$script:values = @{ path = ('p' * 100); session_name = ('s' * 80); lines_changed = '+1 -1' }
+Assert-Line (('p' * 47) + '... | ' + ('s' * 49) + '… | +1 -1') @('path', 'session_name', 'lines_changed') 90 -AllowOverflow
+
 $script:values = @{ path = 'D:\work'; repo_name = 'long/repository'; session_name = 'abcdefghij' }
-Assert-Line '... | abcdefgh…' @('path', 'repo_name', 'session_name') 15
-Assert-Line '... | abcdefgh…' @('path', 'session_name', 'repo_name') 15
+Assert-Line 'D:\work | abcdefghij' @('path', 'repo_name', 'session_name') 15 -AllowOverflow
+Assert-Line 'D:\work | abcdefghij' @('path', 'session_name', 'repo_name') 15 -AllowOverflow
 
 $script:values = @{ repo_name = "owner/界e$([char]0x0301)xyzABC" }
 Assert-Line "owner/界e$([char]0x0301)..." @('repo_name') 12

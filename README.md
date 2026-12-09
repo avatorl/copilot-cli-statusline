@@ -149,7 +149,7 @@ The calendar always has one cell per day. Today uses `◆`; deviation colors spi
 
 ### Session name fitting
 
-The workspace path, session name, and repository name use dark grey text. When terminal width is available, the workspace path is shortened with `...` only when needed, and the session name is fitted to the remaining space so line 2 stays on one row. The name is truncated with `…` only if it cannot fit. On line 3, the repository name remains unchanged when the full Git line fits; otherwise it is shortened with `...` to keep the line on one row. Unicode text elements are never split: CJK and emoji take two cells, and combining marks take zero. When terminal width is unavailable, `$SessionNameMaxLength` (50 text elements) caps the session name.
+The workspace path, session name, and repository name use dark grey text. When terminal width is available, the full workspace path is preserved while the session name is shortened first to fit line 2. If the line still does not fit once the session name reaches 50 text elements, the path is shortened with `...` as needed, but neither value is shortened below 50 text elements. If those minimums cannot fit with the local-edit segment, line 2 may wrap. On line 3, the repository name remains unchanged when the full Git line fits; otherwise it is shortened with `...` to keep the line on one row. Unicode text elements are never split: CJK and emoji take two cells, and combining marks take zero. When terminal width is unavailable, `$SessionNameMaxLength` (50 text elements) caps the session name and the workspace path remains full.
 
 ## Settings
 
