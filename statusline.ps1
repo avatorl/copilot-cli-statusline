@@ -300,14 +300,14 @@ function Get-OverageAnsiColor($value) {
 # ═════════════════════════════════════════════════════════════════════════════
 
 # Formats a token value with prefix, coloring the prefix dim and the value based on thresholds (e.g. "i 2.3M" where "i" is dim).
-# Cache token values use the default color (same as duration/credits).
+# Cache and reasoning token values use the default light-grey color.
 function Format-ColoredToken([string]$prefix, $value) {
     $number = ConvertTo-NullableInt $value
     if ($null -eq $number) { return $null }
     $formattedValue = Format-CompactTokens $number
     $coloredPrefix = "$script:dim$prefix$rst"
     
-    if ($prefix -in @("cache w", "r")) { return "$coloredPrefix $formattedValue" }
+    if ($prefix -in @("cache w", "r", "reason")) { return "$coloredPrefix $formattedValue" }
     
     $color = Get-TokenAnsiColor $number
     if ($color) { return "$coloredPrefix $color$formattedValue$rst" }

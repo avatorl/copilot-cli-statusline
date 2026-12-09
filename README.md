@@ -111,7 +111,7 @@ The status line is a single, dependency-free PowerShell script (`statusline.ps1`
 | `model` | 1 | Active model name in cyan. Hidden or control separators in the display name are replaced with plain spaces. |
 | `context_bar` | 1 | A 10-cell context usage bar, rounded percent, and window size. |
 | `last_call_tokens` | 1 | `prompt` input and output tokens for the most recent model prompt. Hidden until the payload includes prompt counts. |
-| `tokens` | 1 | `Tokens:` section header and `session` totals for input (`i`), output (`o`), cache writes (`cache w`), cache reads (`r`), and reasoning (`reason`, hidden when 0). When cache-read tokens are available, `i` also shows the uncached input amount in parentheses using the same compact format and color rules, for example `i 14.5M (200K)`. The header appears before the first available token segment. |
+| `tokens` | 1 | `Tokens:` section header and `session` totals for input (`i`), output (`o`), cache writes (`cache w`), cache reads (`r`), and reasoning (`reason`, light-grey value, hidden when 0). When cache-read tokens are available, `i` also shows the uncached input amount in parentheses using the same compact format and color rules, for example `i 14.5M (200K)`. The header appears before the first available token segment. |
 | `duration` | 1 | `Time:` section header, API duration, and session duration, such as `Time: API 12m session 54m`. The fallback is set by `DurationFallbackMode`. |
 | `path` | 2 | Working folder. Taken from `cwd`, then `workspace.current_dir`, then `Get-Location`. |
 | `lines_changed` | 2 | Lines added this session in green (`+N`) and removed in bright red (`-N`). |

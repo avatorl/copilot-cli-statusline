@@ -133,5 +133,10 @@ $summary = Remove-StatusLineAnsiSgr (Get-ContextSummary $summaryPayload)
 if ($summary -notmatch 'session i 14\.5M \(200K\) o 76K cache w 199K r 14\.3M reason 49K') {
     throw "Input/cache-read summary is incorrect: $summary"
 }
+$reasonToken = Format-ColoredToken 'reason' 49000
+$expectedReasonToken = $script:dim + 'reason' + $script:rst + ' 49K'
+if ($reasonToken -cne $expectedReasonToken) {
+    throw "Reason token should use the default light-grey value color: $reasonToken"
+}
 
 Write-Output 'Status line width checks passed.'
