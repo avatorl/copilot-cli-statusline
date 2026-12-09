@@ -299,15 +299,12 @@ function Get-OverageAnsiColor($value) {
 # DISPLAY COMPONENT FUNCTIONS
 # ═════════════════════════════════════════════════════════════════════════════
 
-# Formats a token value with prefix, coloring the prefix dim and the value based on thresholds (e.g. "i 2.3M" where "i" is dim).
-# Cache and reasoning token values use the default light-grey color.
+# Formats a token value with a dim prefix and threshold-colored value.
 function Format-ColoredToken([string]$prefix, $value) {
     $number = ConvertTo-NullableInt $value
     if ($null -eq $number) { return $null }
     $formattedValue = Format-CompactTokens $number
     $coloredPrefix = "$script:dim$prefix$rst"
-    
-    if ($prefix -in @("cache w", "r", "reason")) { return "$coloredPrefix $formattedValue" }
     
     $color = Get-TokenAnsiColor $number
     if ($color) { return "$coloredPrefix $color$formattedValue$rst" }
@@ -1041,7 +1038,8 @@ function Get-ContextSummary($payload) {
         $uncachedInput = $inputTokens - $cacheRead
         $uncachedDisplay = Format-CompactTokens $uncachedInput
         $uncachedColor = Get-TokenAnsiColor $uncachedInput
-        $uncachedText = if ($uncachedColor) { "$uncachedColor($uncachedDisplay)$rst" } else { "($uncachedDisplay)" }
+        $uncachedValue = if ($uncachedColor) { "$uncachedColor$uncachedDisplay$rst" } else { "$rst$uncachedDisplay" }
+        $uncachedText = "$script:dim($uncachedValue$script:dim)$rst"
         $in = "$in $uncachedText"
     }
     if ($in) { $segments.Add($in) }

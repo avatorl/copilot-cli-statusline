@@ -23,6 +23,10 @@ foreach ($name in $functionNames) {
 $segmentSeparator = " $([char]27)[2m|$([char]27)[0m "
 $script:dim = "$([char]27)[90m"
 $script:rst = "$([char]27)[0m"
+$red = "$([char]27)[31m"
+$brightRed = "$([char]27)[91m"
+$yellow = "$([char]27)[33m"
+$brightYellow = "$([char]27)[93m"
 $SessionNameMaxLength = 50
 $StatusLineMinimumVisibleTextElements = 50
 $script:values = @{}
@@ -129,14 +133,31 @@ $summaryPayload = [PSCustomObject]@{
         total_reasoning_tokens = 49000
     }
 }
-$summary = Remove-StatusLineAnsiSgr (Get-ContextSummary $summaryPayload)
+$rawSummary = Get-ContextSummary $summaryPayload
+$summary = Remove-StatusLineAnsiSgr $rawSummary
 if ($summary -notmatch 'session i 14\.5M \(200K\) o 76K cache w 199K r 14\.3M reason 49K') {
     throw "Input/cache-read summary is incorrect: $summary"
 }
+$expectedUncached = $script:dim + '(' + (Get-TokenAnsiColor 200000) + '200K' + $script:rst + $script:dim + ')' + $script:rst
+if (-not $rawSummary.Contains($expectedUncached)) {
+    throw "Uncached-input parentheses should be grey while the amount keeps its token color: $rawSummary"
+}
+$expectedColoredTokens = @(
+    $script:dim + 'i' + $script:rst + ' ' + $red + '14.5M' + $script:rst
+    $script:dim + 'o' + $script:rst + ' ' + $brightYellow + '76K' + $script:rst
+    $script:dim + 'cache w' + $script:rst + ' ' + $yellow + '199K' + $script:rst
+    $script:dim + 'r' + $script:rst + ' ' + $red + '14.3M' + $script:rst
+    $script:dim + 'reason' + $script:rst + ' ' + $brightYellow + '49K' + $script:rst
+)
+foreach ($coloredToken in $expectedColoredTokens) {
+    if (-not $rawSummary.Contains($coloredToken)) {
+        throw "A token value is missing its threshold color: $rawSummary"
+    }
+}
 $reasonToken = Format-ColoredToken 'reason' 49000
-$expectedReasonToken = $script:dim + 'reason' + $script:rst + ' 49K'
+$expectedReasonToken = $script:dim + 'reason' + $script:rst + ' ' + $brightYellow + '49K' + $script:rst
 if ($reasonToken -cne $expectedReasonToken) {
-    throw "Reason token should use the default light-grey value color: $reasonToken"
+    throw "Reason token should use threshold coloring: $reasonToken"
 }
 
 Write-Output 'Status line width checks passed.'
