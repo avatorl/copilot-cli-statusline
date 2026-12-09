@@ -29,7 +29,7 @@ $QuotaApiTimeoutSeconds = 4
 #   show-available = show API and session durations when both exist, otherwise whichever exists
 #   require-both   = hide the duration segment unless both API and total durations exist
 $DurationFallbackMode = 'show-available'
-# Maximum session-name length in Unicode text elements.
+# Fallback session-name cap used when the terminal width is unavailable.
 $SessionNameMaxLength = 50
 #
 # Overage bar color thresholds (%):
@@ -1424,10 +1424,6 @@ function Build-StatusLine([object[]]$layout) {
         $value = $null
         try { $value = Resolve-Segment ([string]$name) } catch { $value = $null }
         if ($null -ne $value -and -not [string]::IsNullOrWhiteSpace([string]$value)) {
-            if ($name -eq 'session_name') {
-                $value = Get-SessionNameFallback ([string]$value)
-                if (-not $value) { continue }
-            }
             if ($name -in @('last_call_tokens', 'tokens') -and -not $tokensHeaderAdded) {
                 $value = "$($script:lightGrey)Tokens:$($script:rst) $value"
                 $tokensHeaderAdded = $true
