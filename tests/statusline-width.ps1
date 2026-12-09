@@ -9,7 +9,8 @@ $functionNames = @(
     'Join-StatusSegments', 'Remove-StatusLineAnsiSgr', 'Test-StatusLineEmojiCodePoint',
     'Test-StatusLineWideCodePoint', 'Get-StatusLineTextElementWidth', 'Get-StatusLineCellWidth',
     'Get-SessionNameFallback', 'Fit-SessionNameToWidth', 'Fit-RepoNameToWidth',
-    'Get-GitDetailSegment', 'Build-StatusLine'
+    'ConvertTo-NullableInt', 'Format-CompactTokens', 'Get-TokenAnsiColor',
+    'Format-ColoredToken', 'Get-ContextSummary', 'Get-GitDetailSegment', 'Build-StatusLine'
 )
 foreach ($name in $functionNames) {
     $definition = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
@@ -105,6 +106,20 @@ $gitSnapshot = [PSCustomObject]@{
 $gitDetail = Remove-StatusLineAnsiSgr (Get-GitDetailSegment $gitSnapshot)
 if ($gitDetail -cne 'main +2 staged ~3 unstaged ?4 untracked') {
     throw "Git detail labels are incorrect: $gitDetail"
+}
+
+$summaryPayload = [PSCustomObject]@{
+    context_window = [PSCustomObject]@{
+        total_input_tokens = 14500000
+        total_output_tokens = 76000
+        total_cache_read_tokens = 14300000
+        total_cache_write_tokens = 199000
+        total_reasoning_tokens = 49000
+    }
+}
+$summary = Remove-StatusLineAnsiSgr (Get-ContextSummary $summaryPayload)
+if ($summary -notmatch 'session i 14\.5M \(0\.2M\) o 76K cache w 199K r 14\.3M reason 49K') {
+    throw "Input/cache-read summary is incorrect: $summary"
 }
 
 Write-Output 'Status line width checks passed.'
