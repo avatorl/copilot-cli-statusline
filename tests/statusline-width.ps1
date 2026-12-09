@@ -17,6 +17,8 @@ foreach ($name in $functionNames) {
 }
 
 $segmentSeparator = " $([char]27)[2m|$([char]27)[0m "
+$script:dim = "$([char]27)[90m"
+$script:rst = "$([char]27)[0m"
 $SessionNameMaxLength = 50
 $script:values = @{}
 $script:windowWidth = $null
@@ -41,9 +43,15 @@ Assert-Line 'D:\work | session' @('path', 'repo_name', 'session_name') 19
 Assert-Line 'D:\work | avatorl/copilot-cli-statusline' @('path', 'repo_name') $null
 Assert-Line 'D:\work | session' @('path', 'session_name') 30
 
+$script:values = @{ path = 'D:\very-long-workspace-path'; session_name = 'session'; lines_changed = '+1 -1' }
+Assert-Line 'D:\very-long-worksp... | session | +1 -1' @('path', 'session_name', 'lines_changed') 40
+
+$script:values = @{ path = 'D:\work'; session_name = ('s' * 60); lines_changed = '+1 -1' }
+Assert-Line ('D:\work | ' + ('s' * 49) + '… | +1 -1') @('path', 'session_name', 'lines_changed') 100
+
 $script:values = @{ path = 'D:\work'; repo_name = 'long/repository'; session_name = 'abcdefghij' }
-Assert-Line 'D:\work | abcd…' @('path', 'repo_name', 'session_name') 15
-Assert-Line 'D:\work | abcd…' @('path', 'session_name', 'repo_name') 15
+Assert-Line '... | abcdefgh…' @('path', 'repo_name', 'session_name') 15
+Assert-Line '... | abcdefgh…' @('path', 'session_name', 'repo_name') 15
 
 $script:values = @{ repo_name = "owner/界e$([char]0x0301)xyzABC" }
 Assert-Line "owner/界e$([char]0x0301)..." @('repo_name') 12
@@ -55,7 +63,7 @@ $script:windowWidth = 31
 $line = Build-StatusLine @('path', 'repo_name')
 $open = "`e]8;;https://github.com/avatorl/copilot-cli-statusline`e\"
 $close = "`e]8;;`e\"
-if (-not $line.Contains("${open}avatorl/copilot-cl...${close}")) { throw "Missing or incorrect hyperlink: $line" }
+if (-not $line.Contains("${open}$([char]27)[90mavatorl/copilot-cl...$([char]27)[0m${close}")) { throw "Missing or incorrect hyperlink: $line" }
 $script:windowWidth = 19
 $line = Build-StatusLine @('path', 'repo_name', 'session_name')
 if ($line.Contains($open)) { throw 'Removed repository must not leave a hyperlink.' }
@@ -74,6 +82,6 @@ $gitRemoteData = $null
 $script:windowWidth = $null
 $script:values = @{ path = 'D:\work space\#project' }
 $line = Build-StatusLine @('path')
-if ($line -cne $script:values.path) { throw "Folder path must remain plain text: $line" }
+if ((Remove-StatusLineAnsiSgr $line) -cne $script:values.path) { throw "Folder path must remain unchanged: $line" }
 
 Write-Output 'Status line width checks passed.'

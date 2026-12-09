@@ -29,7 +29,7 @@ $QuotaApiTimeoutSeconds = 4
 #   show-available = show API and session durations when both exist, otherwise whichever exists
 #   require-both   = hide the duration segment unless both API and total durations exist
 $DurationFallbackMode = 'show-available'
-# Text-element cap used only when the terminal width is unavailable.
+# Maximum session-name length in Unicode text elements.
 $SessionNameMaxLength = 50
 #
 # Overage bar color thresholds (%):
@@ -50,13 +50,15 @@ $OverageCriticalPercent = 90
 #
 # Workspace segments (default line 2):
 #   path               - Current workspace / working directory
-#   lines_changed      - Lines added / removed this session (+N -N)
 #   session_name       - Human-readable Copilot session name
+#   lines_changed      - Lines added / removed this session (+N -N)
+#
+# Git segments (default line 3):
 #   repo_name          - Git remote owner/repo from origin
 #   git_sync           - Upstream sync / dirty status from git metadata
 #   git_detail         - Branch plus staged/unstaged/untracked/conflict counts
 #
-# Quota segments (default line 3; any of these triggers the quota API lookup):
+# Quota segments (default line 4; any of these triggers the quota API lookup):
 #   premium_requests       - Session and monthly credits, including remaining quota
 #   premium_requests_month - Monthly credits used of total (optional)
 #   quota                  - Monthly quota pacing calendar
@@ -73,14 +75,17 @@ $Line1Layout = @(
 
 $Line2Layout = @(
     'path'
-    'lines_changed'
     'session_name'
+    'lines_changed'
+)
+
+$Line3Layout = @(
     'repo_name'
     'git_sync'
     'git_detail'
 )
 
-$Line3Layout = @(
+$Line4Layout = @(
     'premium_requests'
     'quota'
     'overage'
@@ -89,14 +94,16 @@ $Line3Layout = @(
 
 # Copilot CLI Status Line Script (Windows PowerShell)
 #
-# Renders up to three configurable status lines from Copilot's JSON payload piped to stdin.
+# Renders up to four configurable status lines from Copilot's JSON payload piped to stdin.
 #
 # LINE 1: model | context bar % size | Tokens: last-call and session tokens | Time: API and session durations
 #         (configurable — see $Line1Layout above)
-# LINE 2: cwd path | +lines -lines | session name | repo name | git sync | git detail
+# LINE 2: cwd path | session name | +lines -lines
 #         (configurable — see $Line2Layout above)
-# LINE 3: session/MTD credits and credits left | quota pace | overage bar
+# LINE 3: repo name | git sync | git detail
 #         (configurable — see $Line3Layout above)
+# LINE 4: session/MTD credits and credits left | quota pace | overage bar
+#         (configurable — see $Line4Layout above)
 #
 # The full stdin payload field reference lives in README.md.
 
@@ -1337,6 +1344,7 @@ $layoutLookup = [System.Collections.Generic.HashSet[string]]::new([System.String
 foreach ($name in $Line1Layout) { if ($name) { [void]$layoutLookup.Add([string]$name) } }
 foreach ($name in $Line2Layout) { if ($name) { [void]$layoutLookup.Add([string]$name) } }
 foreach ($name in $Line3Layout) { if ($name) { [void]$layoutLookup.Add([string]$name) } }
+foreach ($name in $Line4Layout) { if ($name) { [void]$layoutLookup.Add([string]$name) } }
 
 # ─── Fetch quota data once (skipped if quota-based segments are not in any layout) ─
 # Quota-based segments can still render even when stdin is minimal or missing because they
@@ -1409,6 +1417,7 @@ function Resolve-Segment([string]$name) {
 # per-segment call so one broken segment cannot take out an entire line.
 function Build-StatusLine([object[]]$layout) {
     $segments = New-Object System.Collections.Generic.List[string]
+    $pathIndex = -1
     $sessionNameIndex = -1
     $repoNameIndex = -1
     $tokensHeaderAdded = $false
@@ -1417,12 +1426,17 @@ function Build-StatusLine([object[]]$layout) {
         $value = $null
         try { $value = Resolve-Segment ([string]$name) } catch { $value = $null }
         if ($null -ne $value -and -not [string]::IsNullOrWhiteSpace([string]$value)) {
+            if ($name -eq 'session_name') {
+                $value = Get-SessionNameFallback ([string]$value)
+                if (-not $value) { continue }
+            }
             if ($name -in @('last_call_tokens', 'tokens') -and -not $tokensHeaderAdded) {
                 $value = "$($script:white)Tokens:$($script:rst) $value"
                 $tokensHeaderAdded = $true
             } elseif ($name -eq 'duration') {
                 $value = "$($script:white)Time:$($script:rst) $value"
             }
+            if ($name -eq 'path') { $pathIndex = $segments.Count }
             if ($name -eq 'session_name') { $sessionNameIndex = $segments.Count }
             if ($name -eq 'repo_name') { $repoNameIndex = $segments.Count }
             $segments.Add([string]$value)
@@ -1443,6 +1457,65 @@ function Build-StatusLine([object[]]$layout) {
                         $segments.RemoveAt($repoNameIndex)
                         if ($sessionNameIndex -gt $repoNameIndex) { $sessionNameIndex-- }
                         $repoNameIndex = -1
+                    }
+                }
+            }
+        } catch {}
+    }
+
+    if ($pathIndex -ge 0) {
+        try {
+            $windowWidth = Get-StatusLineWindowWidth
+            if ($null -ne $windowWidth) {
+                $fixedWidth = 0
+                for ($index = 0; $index -lt $segments.Count; $index++) {
+                    if ($index -eq $pathIndex) { continue }
+                    $segmentWidth = Get-StatusLineCellWidth $segments[$index]
+                    if ($null -eq $segmentWidth) { return Join-StatusSegments $segments.ToArray() }
+                    $fixedWidth += $segmentWidth
+                }
+
+                if ($segments.Count -gt 1) {
+                    $separatorWidth = Get-StatusLineCellWidth $segmentSeparator
+                    if ($null -eq $separatorWidth) { return Join-StatusSegments $segments.ToArray() }
+                    $fixedWidth += $separatorWidth * ($segments.Count - 1)
+                }
+
+                $pathBudget = $windowWidth - $fixedWidth
+                if ($pathBudget -lt 3 -and $sessionNameIndex -ge 0) {
+                    $sessionWidth = Get-StatusLineCellWidth $segments[$sessionNameIndex]
+                    if ($null -eq $sessionWidth) { return Join-StatusSegments $segments.ToArray() }
+                    $sessionBudget = $windowWidth - ($fixedWidth - $sessionWidth) - 3
+                    $fittedName = Fit-SessionNameToWidth $segments[$sessionNameIndex] $sessionBudget
+                    if ($fittedName) {
+                        $segments[$sessionNameIndex] = $fittedName
+                    } else {
+                        $segments.RemoveAt($sessionNameIndex)
+                        if ($repoNameIndex -gt $sessionNameIndex) { $repoNameIndex-- }
+                        $sessionNameIndex = -1
+                    }
+
+                    $fixedWidth = 0
+                    for ($index = 0; $index -lt $segments.Count; $index++) {
+                        if ($index -eq $pathIndex) { continue }
+                        $fixedWidth += Get-StatusLineCellWidth $segments[$index]
+                    }
+                    if ($segments.Count -gt 1) {
+                        $fixedWidth += (Get-StatusLineCellWidth $segmentSeparator) * ($segments.Count - 1)
+                    }
+                    $pathBudget = $windowWidth - $fixedWidth
+                }
+
+                $pathWidth = Get-StatusLineCellWidth $segments[$pathIndex]
+                if ($null -ne $pathWidth -and $pathWidth -gt $pathBudget) {
+                    $fittedPath = Fit-RepoNameToWidth $segments[$pathIndex] $pathBudget
+                    if ($fittedPath) {
+                        $segments[$pathIndex] = $fittedPath
+                    } else {
+                        $segments.RemoveAt($pathIndex)
+                        if ($sessionNameIndex -gt $pathIndex) { $sessionNameIndex-- }
+                        if ($repoNameIndex -gt $pathIndex) { $repoNameIndex-- }
+                        $pathIndex = -1
                     }
                 }
             }
@@ -1477,6 +1550,12 @@ function Build-StatusLine([object[]]$layout) {
         } catch {}
     }
 
+    foreach ($index in @($pathIndex, $sessionNameIndex, $repoNameIndex)) {
+        if ($index -ge 0 -and $index -lt $segments.Count) {
+            $segments[$index] = "$($script:dim)$($segments[$index])$($script:rst)"
+        }
+    }
+
     if ($repoNameIndex -ge 0 -and $gitRemoteData -and
         $gitRemoteData.Host -eq 'github.com' -and
         $gitRemoteData.OwnerRepo -cmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
@@ -1490,7 +1569,9 @@ function Build-StatusLine([object[]]$layout) {
 $line1 = Build-StatusLine $Line1Layout
 $line2 = Build-StatusLine $Line2Layout
 $line3 = Build-StatusLine $Line3Layout
+$line4 = Build-StatusLine $Line4Layout
 
 if (-not [string]::IsNullOrWhiteSpace($line1)) { try { Write-Output $line1 } catch {} }
 if (-not [string]::IsNullOrWhiteSpace($line2)) { try { Write-Output $line2 } catch {} }
 if (-not [string]::IsNullOrWhiteSpace($line3)) { try { Write-Output $line3 } catch {} }
+if (-not [string]::IsNullOrWhiteSpace($line4)) { try { Write-Output $line4 } catch {} }
