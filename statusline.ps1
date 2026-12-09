@@ -970,7 +970,7 @@ function Get-ContextUsageSegment($payload) {
     return [string]::Join(" ", $segments)
 }
 
-# Builds cumulative token segment for line 1: "session i 2.3M o 29K cache w 5K r 2K".
+# Builds cumulative token segment for line 1: "session i 2.3M (1.8M) o 29K cache w 5K r 2K".
 function Get-ContextSummary($payload) {
     if ($null -eq $payload -or $null -eq $payload.context_window) { return $null }
 
@@ -984,6 +984,20 @@ function Get-ContextSummary($payload) {
 
     $segments = New-Object System.Collections.Generic.List[string]
     $in = Format-ColoredToken "i" $inputTokens
+    if ($in -and $null -ne $cacheRead -and $cacheRead -gt 0 -and $cacheRead -le $inputTokens) {
+        $uncachedInput = $inputTokens - $cacheRead
+        $uncachedDisplay = if ($inputTokens -ge 1000000) {
+            ([math]::Round($uncachedInput / 1000000.0, 1, [System.MidpointRounding]::AwayFromZero)).ToString(
+                '0.0',
+                [System.Globalization.CultureInfo]::InvariantCulture
+            ) + 'M'
+        } else {
+            Format-CompactTokens $uncachedInput
+        }
+        $inputColor = Get-TokenAnsiColor $inputTokens
+        $uncachedText = if ($inputColor) { "$inputColor($uncachedDisplay)$rst" } else { "($uncachedDisplay)" }
+        $in = "$in $uncachedText"
+    }
     if ($in) { $segments.Add($in) }
     $out = Format-ColoredToken "o" $outputTokens
     if ($out) { $segments.Add($out) }

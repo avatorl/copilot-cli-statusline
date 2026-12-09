@@ -11,7 +11,7 @@ A colorful, at-a-glance status line for [GitHub Copilot CLI](https://docs.github
 ## What you see
 
 ```text
-gpt-5.4 (high) | [context usage bar] 22% 400K | Tokens: prompt i 42K o 3K | session i 1.7M o 27K cache w 12K r 85K | Time: API 12m session 54m
+gpt-5.4 (high) | [context usage bar] 22% 400K | Tokens: prompt i 42K o 3K | session i 1.7M (1.6M) o 27K cache w 12K r 85K | Time: API 12m session 54m
 D:\GITHUB\my-project | Fix quota bar math | +100 -50
 avatorl/copilot-cli-statusline | 🟢 synced | main +1 staged ~2 unstaged ?3 untracked
 Credits: session 67 | MTD 1667/7000 (24%) left 5333 | Dec [quota calendar bar] 3.2d behind (160 credits) | [overage usage bar] 0/500 (0%)
@@ -111,7 +111,7 @@ The status line is a single, dependency-free PowerShell script (`statusline.ps1`
 | `model` | 1 | Active model name in cyan. Hidden or control separators in the display name are replaced with plain spaces. |
 | `context_bar` | 1 | A 10-cell context usage bar, rounded percent, and window size. |
 | `last_call_tokens` | 1 | `prompt` input and output tokens for the most recent model prompt. Hidden until the payload includes prompt counts. |
-| `tokens` | 1 | `Tokens:` section header and `session` totals for input (`i`), output (`o`), cache writes (`cache w`), cache reads (`r`), and reasoning (`reason`, hidden when 0). The header appears before the first available token segment. |
+| `tokens` | 1 | `Tokens:` section header and `session` totals for input (`i`), output (`o`), cache writes (`cache w`), cache reads (`r`), and reasoning (`reason`, hidden when 0). When cache-read tokens are available, `i` also shows the uncached input amount in parentheses, for example `i 14.5M (0.2M)`. The header appears before the first available token segment. |
 | `duration` | 1 | `Time:` section header, API duration, and session duration, such as `Time: API 12m session 54m`. The fallback is set by `DurationFallbackMode`. |
 | `path` | 2 | Working folder. Taken from `cwd`, then `workspace.current_dir`, then `Get-Location`. |
 | `lines_changed` | 2 | Lines added this session in green (`+N`) and removed in bright red (`-N`). |
