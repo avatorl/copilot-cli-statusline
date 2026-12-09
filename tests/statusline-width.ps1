@@ -8,7 +8,8 @@ if ($parseErrors.Count) { throw "Script parse errors: $parseErrors" }
 $functionNames = @(
     'Join-StatusSegments', 'Remove-StatusLineAnsiSgr', 'Test-StatusLineEmojiCodePoint',
     'Test-StatusLineWideCodePoint', 'Get-StatusLineTextElementWidth', 'Get-StatusLineCellWidth',
-    'Get-SessionNameFallback', 'Fit-SessionNameToWidth', 'Fit-RepoNameToWidth', 'Build-StatusLine'
+    'Get-SessionNameFallback', 'Fit-SessionNameToWidth', 'Fit-RepoNameToWidth',
+    'Get-GitDetailSegment', 'Build-StatusLine'
 )
 foreach ($name in $functionNames) {
     $definition = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
@@ -42,6 +43,14 @@ Assert-Line 'D:\work | session | avatorl/co...' @('path', 'session_name', 'repo_
 Assert-Line 'D:\work | session' @('path', 'repo_name', 'session_name') 19
 Assert-Line 'D:\work | avatorl/copilot-cli-statusline' @('path', 'repo_name') $null
 Assert-Line 'D:\work | session' @('path', 'session_name') 30
+
+$script:values = @{
+    repo_name = 'owner/repo'
+    git_sync = 'synced'
+    git_detail = 'main +1 staged ~2 unstaged ?3 untracked'
+}
+Assert-Line 'owner/repo | synced | main +1 staged ~2 unstaged ?3 untracked' @('repo_name', 'git_sync', 'git_detail') 80
+Assert-Line 'owner/... | synced | main +1 staged ~2 unstaged ?3 untracked' @('repo_name', 'git_sync', 'git_detail') 60
 
 $script:values = @{ path = 'D:\very-long-workspace-path'; session_name = 'session'; lines_changed = '+1 -1' }
 Assert-Line 'D:\very-long-worksp... | session | +1 -1' @('path', 'session_name', 'lines_changed') 40
@@ -83,5 +92,18 @@ $script:windowWidth = $null
 $script:values = @{ path = 'D:\work space\#project' }
 $line = Build-StatusLine @('path')
 if ((Remove-StatusLineAnsiSgr $line) -cne $script:values.path) { throw "Folder path must remain unchanged: $line" }
+
+$gitSnapshot = [PSCustomObject]@{
+    IsGitRepo = $true
+    Branch = 'main'
+    ConflictCount = 0
+    StagedCount = 2
+    UnstagedCount = 3
+    UntrackedCount = 4
+}
+$gitDetail = Remove-StatusLineAnsiSgr (Get-GitDetailSegment $gitSnapshot)
+if ($gitDetail -cne 'main +2 staged ~3 unstaged ?4 untracked') {
+    throw "Git detail labels are incorrect: $gitDetail"
+}
 
 Write-Output 'Status line width checks passed.'

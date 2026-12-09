@@ -938,13 +938,13 @@ function Get-GitDetailSegment($gitSnapshot) {
         $parts.Add("$brightRed!$($gitSnapshot.ConflictCount)$rst")
     }
     if ($gitSnapshot.StagedCount -gt 0) {
-        $parts.Add("$green+$($gitSnapshot.StagedCount)$rst")
+        $parts.Add("$green+$($gitSnapshot.StagedCount)$rst$dim staged$rst")
     }
     if ($gitSnapshot.UnstagedCount -gt 0) {
-        $parts.Add("$yellow~$($gitSnapshot.UnstagedCount)$rst")
+        $parts.Add("$yellow~$($gitSnapshot.UnstagedCount)$rst$dim unstaged$rst")
     }
     if ($gitSnapshot.UntrackedCount -gt 0) {
-        $parts.Add("${dim}?$($gitSnapshot.UntrackedCount)$rst")
+        $parts.Add("${dim}?$($gitSnapshot.UntrackedCount) untracked$rst")
     }
 
     if ($parts.Count -eq 0) { return $null }
