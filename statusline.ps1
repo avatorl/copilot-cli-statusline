@@ -298,7 +298,7 @@ function Get-OverageAnsiColor($value) {
 # DISPLAY COMPONENT FUNCTIONS
 # ═════════════════════════════════════════════════════════════════════════════
 
-# Formats a token value with prefix, coloring the prefix dim and the value based on thresholds (e.g. "in 2.3M" where "in" is dim).
+# Formats a token value with prefix, coloring the prefix dim and the value based on thresholds (e.g. "i 2.3M" where "i" is dim).
 # Cache token values use the default color (same as duration/credits).
 function Format-ColoredToken([string]$prefix, $value) {
     $number = ConvertTo-NullableInt $value
@@ -321,8 +321,8 @@ function Get-LastCallTokensSegment($payload) {
     $out = ConvertTo-NullableInt $cw.last_call_output_tokens
     if ($null -eq $in -and $null -eq $out) { return $null }
     $parts = @()
-    if ($in -ne $null) { $parts += Format-ColoredToken 'in' $in }
-    if ($out -ne $null) { $parts += Format-ColoredToken 'out' $out }
+    if ($in -ne $null) { $parts += Format-ColoredToken 'i' $in }
+    if ($out -ne $null) { $parts += Format-ColoredToken 'o' $out }
     return "$($script:dim)request$rst $([string]::Join(' ', $parts))"
 }
 
@@ -969,7 +969,7 @@ function Get-ContextUsageSegment($payload) {
     return [string]::Join(" ", $segments)
 }
 
-# Builds cumulative token segment for line 1: "session in 2.3M out 29K cache w 5K r 2K".
+# Builds cumulative token segment for line 1: "session i 2.3M o 29K cache w 5K r 2K".
 function Get-ContextSummary($payload) {
     if ($null -eq $payload -or $null -eq $payload.context_window) { return $null }
 
@@ -982,9 +982,9 @@ function Get-ContextSummary($payload) {
     $reasoningTokens = ConvertTo-NullableInt $payload.context_window.total_reasoning_tokens
 
     $segments = New-Object System.Collections.Generic.List[string]
-    $in = Format-ColoredToken "in" $inputTokens
+    $in = Format-ColoredToken "i" $inputTokens
     if ($in) { $segments.Add($in) }
-    $out = Format-ColoredToken "out" $outputTokens
+    $out = Format-ColoredToken "o" $outputTokens
     if ($out) { $segments.Add($out) }
     $cacheW = Format-ColoredToken "cache w" $cacheWrite
     if ($cacheW) { $segments.Add($cacheW) }
