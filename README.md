@@ -187,6 +187,7 @@ $DebugLog = $false
 | Overage bar | Green below 75%, yellow at 75% and above, red at 90% and above by default. The thresholds are configurable. |
 | Token values | Bright yellow at 10K+, yellow at 100K+, bright red at 1M+, red at 10M+. |
 | `cache w` and `r` token values | Default text color. |
+| Primary labels and values | Terminal default foreground (light grey, matching the context-window size). |
 | Workspace path, session name, and repository name | Dark grey. |
 | Lines changed | Added lines green, removed lines bright red. |
 | Git sync | A green circle when fully synced and clean, and a dim circle for every other state. The status text uses the default value color; only the fully synced and clean `synced` is green. |

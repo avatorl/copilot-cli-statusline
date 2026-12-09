@@ -129,7 +129,7 @@ $cyan = "$esc[36m"
 $dim = "$esc[90m"                          # Bright Black (dark grey)
 $brightRed = "$esc[91m"
 $brightYellow = "$esc[93m"
-$white = "$esc[97m"                        # Bright White
+$lightGrey = $rst                          # Terminal default foreground, matching context-size text
 
 # 256-color palette
 $unusedBarColor = "$esc[38;5;236m"         # near-black grey for unused/future cells
@@ -1183,7 +1183,7 @@ function Get-MonthlyPremiumRequestsSegment($quotaData) {
 }
 
 # Builds the combined credits segment: "Credits: session 67 | MTD 1667/7000 (24%) left 5333".
-# "Credits:" and numbers are white; labels and separators are dim grey.
+# "Credits:" and numbers use the terminal default foreground; labels and separators are dim grey.
 function Get-PremiumRequestsSegment($payload, $quotaData) {
     $sessionCredits = Get-SessionCreditsUsed $payload
     $monthUsed = if ($quotaData) { $quotaData.UsedRequests } else { $null }
@@ -1201,21 +1201,21 @@ function Get-PremiumRequestsSegment($payload, $quotaData) {
     $pctSuffix = ""
     if ($null -ne $monthUsed -and $null -ne $entitlement -and $entitlement -gt 0) {
         $pct = [int][math]::Round(([double]$monthUsed / [double]$entitlement) * 100.0, [System.MidpointRounding]::AwayFromZero)
-        $pctSuffix = " $dim($rst$white$pct%$rst$dim)$rst"
+        $pctSuffix = " $dim($rst$lightGrey$pct%$rst$dim)$rst"
     }
 
     $leftSuffix = ""
     if ($null -ne $remaining) {
-        $leftSuffix = " ${dim}left$rst $white$remaining$rst"
+        $leftSuffix = " ${dim}left$rst $lightGrey$remaining$rst"
     }
 
-    return "${white}Credits:${rst} ${dim}session${rst} $white$sessionText$rst$segmentSeparator${dim}MTD${rst} $white$monthUsedText$rst$dim/$rst$white$entitlementText$rst$pctSuffix$leftSuffix"
+    return "${lightGrey}Credits:${rst} ${dim}session${rst} $lightGrey$sessionText$rst$segmentSeparator${dim}MTD${rst} $lightGrey$monthUsedText$rst$dim/$rst$lightGrey$entitlementText$rst$pctSuffix$leftSuffix"
 }
 
 # Builds the remaining monthly credits segment: "5333 left".
 function Get-QuotaRemainingSegment($quotaData) {
     if ($null -eq $quotaData -or $null -eq $quotaData.Remaining) { return $null }
-    return "$white$($quotaData.Remaining)$rst ${dim}left$rst"
+    return "$lightGrey$($quotaData.Remaining)$rst ${dim}left$rst"
 }
 
 # Builds the overage budget bar and count segment: "overage ▉▉▉▉▉▉▉▉▉▉ 0/500 (0%)".
@@ -1229,7 +1229,7 @@ function Get-OverageSegment($quotaData) {
     $pct = [math]::Min(100.0, ([double]$used / [double]$limit) * 100.0)
     $pctInt = [int][math]::Round($pct, [System.MidpointRounding]::AwayFromZero)
     $bar = Get-Bar $pct (Get-OverageAnsiColor $pctInt)
-    return "${dim}overage$rst $bar $white$used$rst$dim/$rst$white$limit$rst $dim($rst$white$pctInt%$rst$dim)$rst"
+    return "${dim}overage$rst $bar $lightGrey$used$rst$dim/$rst$lightGrey$limit$rst $dim($rst$lightGrey$pctInt%$rst$dim)$rst"
 }
 
 # Builds the quota pace segment using a month-length calendar overlay.
@@ -1291,7 +1291,7 @@ function Get-QuotaPaceSegment($quotaData) {
     #    and the deviation rounds to nothing meaningful).
     if ($pReq -eq 0) {
         $cal = "$calPastColor$($calChar * $todayIndex)$calTodayChar$rst$calFutureColor$($calChar * $futureCount)$rst"
-        return "$dim$monthLabel$rst $cal $white$onPaceText$rst"
+        return "$dim$monthLabel$rst $cal $lightGrey$onPaceText$rst"
     }
 
     $pReqHint = " ($pReq credits)"
@@ -1320,7 +1320,7 @@ function Get-QuotaPaceSegment($quotaData) {
 
     # Defensive fallback: pReq > 0 but diff is exactly 0 (rounding edge case).
     $cal = "$calPastColor$($calChar * $todayIndex)$calTodayChar$rst$calFutureColor$($calChar * $futureCount)$rst"
-    return "$dim$monthLabel$rst $cal $white$onPaceText$rst"
+    return "$dim$monthLabel$rst $cal $lightGrey$onPaceText$rst"
 }
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -1429,10 +1429,10 @@ function Build-StatusLine([object[]]$layout) {
                 if (-not $value) { continue }
             }
             if ($name -in @('last_call_tokens', 'tokens') -and -not $tokensHeaderAdded) {
-                $value = "$($script:white)Tokens:$($script:rst) $value"
+                $value = "$($script:lightGrey)Tokens:$($script:rst) $value"
                 $tokensHeaderAdded = $true
             } elseif ($name -eq 'duration') {
-                $value = "$($script:white)Time:$($script:rst) $value"
+                $value = "$($script:lightGrey)Time:$($script:rst) $value"
             }
             if ($name -eq 'path') { $pathIndex = $segments.Count }
             if ($name -eq 'session_name') { $sessionNameIndex = $segments.Count }
