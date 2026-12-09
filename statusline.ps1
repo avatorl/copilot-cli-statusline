@@ -986,16 +986,9 @@ function Get-ContextSummary($payload) {
     $in = Format-ColoredToken "i" $inputTokens
     if ($in -and $null -ne $cacheRead -and $cacheRead -gt 0 -and $cacheRead -le $inputTokens) {
         $uncachedInput = $inputTokens - $cacheRead
-        $uncachedDisplay = if ($inputTokens -ge 1000000) {
-            ([math]::Round($uncachedInput / 1000000.0, 1, [System.MidpointRounding]::AwayFromZero)).ToString(
-                '0.0',
-                [System.Globalization.CultureInfo]::InvariantCulture
-            ) + 'M'
-        } else {
-            Format-CompactTokens $uncachedInput
-        }
-        $inputColor = Get-TokenAnsiColor $inputTokens
-        $uncachedText = if ($inputColor) { "$inputColor($uncachedDisplay)$rst" } else { "($uncachedDisplay)" }
+        $uncachedDisplay = Format-CompactTokens $uncachedInput
+        $uncachedColor = Get-TokenAnsiColor $uncachedInput
+        $uncachedText = if ($uncachedColor) { "$uncachedColor($uncachedDisplay)$rst" } else { "($uncachedDisplay)" }
         $in = "$in $uncachedText"
     }
     if ($in) { $segments.Add($in) }
