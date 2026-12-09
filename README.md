@@ -11,7 +11,7 @@ A colorful, at-a-glance status line for [GitHub Copilot CLI](https://docs.github
 ## What you see
 
 ```text
-gpt-5.4 (high) | [context usage bar] 22% 400K | Tokens: last call in 42K out 3K | session in 1.7M out 27K cache w 12K cache r 85K | Time: API 12m session 54m
+gpt-5.4 (high) | [context usage bar] 22% 400K | Tokens: last call in 42K out 3K | session in 1.7M out 27K cache w 12K r 85K | Time: API 12m session 54m
 D:\GITHUB\my-project | Fix quota bar math | +100 -50
 avatorl/copilot-cli-statusline | 🟢 synced | main +1 staged ~2 unstaged ?3 untracked
 Credits: session 67 | MTD 1667/7000 (24%) left 5333 | Dec [quota calendar bar] 3.2d behind (160 credits) | [overage usage bar] 0/500 (0%)
@@ -111,7 +111,7 @@ The status line is a single, dependency-free PowerShell script (`statusline.ps1`
 | `model` | 1 | Active model name in cyan. Hidden or control separators in the display name are replaced with plain spaces. |
 | `context_bar` | 1 | A 10-cell context usage bar, rounded percent, and window size. |
 | `last_call_tokens` | 1 | `last call` input and output tokens for the most recent call. Hidden until the payload includes last-call counts. |
-| `tokens` | 1 | `Tokens:` section header and `session` totals for input (`in`), output (`out`), cache writes (`cache w`), cache reads (`cache r`), and reasoning (`reason`, hidden when 0). The header appears before the first available token segment. |
+| `tokens` | 1 | `Tokens:` section header and `session` totals for input (`in`), output (`out`), cache writes (`cache w`), cache reads (`r`), and reasoning (`reason`, hidden when 0). The header appears before the first available token segment. |
 | `duration` | 1 | `Time:` section header, API duration, and session duration, such as `Time: API 12m session 54m`. The fallback is set by `DurationFallbackMode`. |
 | `path` | 2 | Working folder. Taken from `cwd`, then `workspace.current_dir`, then `Get-Location`. |
 | `lines_changed` | 2 | Lines added this session in green (`+N`) and removed in bright red (`-N`). |
@@ -186,7 +186,7 @@ $DebugLog = $false
 | Unused context and overage cells | Dark grey, matching future calendar days. |
 | Overage bar | Green below 75%, yellow at 75% and above, red at 90% and above by default. The thresholds are configurable. |
 | Token values | Bright yellow at 10K+, yellow at 100K+, bright red at 1M+, red at 10M+. |
-| `cache w` and `cache r` token values | Default text color. |
+| `cache w` and `r` token values | Default text color. |
 | Workspace path, session name, and repository name | Dark grey. |
 | Lines changed | Added lines green, removed lines bright red. |
 | Git sync | A green circle when fully synced and clean, and a dim circle for every other state. The status text uses the default value color; only the fully synced and clean `synced` is green. |
