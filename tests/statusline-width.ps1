@@ -33,7 +33,7 @@ $SessionNameMaxLength = 50
 $StatusLineMinimumVisibleTextElements = 50
 $script:values = @{}
 $script:windowWidth = $null
-$script:ShowSectionLabels = $false
+$script:ShowSectionLabels = $true
 $gitRemoteData = $null
 function Resolve-Segment([string]$name) { return $script:values[$name] }
 function Get-StatusLineWindowWidth { return $script:windowWidth }
@@ -64,21 +64,21 @@ $script:values = @{
     tokens = 'session i 3K o 4K'
     duration = 'API 1m session 2m'
 }
-Assert-Line 'prompt i 1K o 2K | session i 3K o 4K | API 1m session 2m' @('last_call_tokens', 'tokens', 'duration') $null
-$script:ShowSectionLabels = $true
 Assert-Line 'Tokens: prompt i 1K o 2K | session i 3K o 4K | Time: API 1m session 2m' @('last_call_tokens', 'tokens', 'duration') $null
 $script:ShowSectionLabels = $false
-
-$creditsWithoutLabel = Remove-StatusLineAnsiSgr (Get-PremiumRequestsSegment $null $null)
-if ($creditsWithoutLabel -notmatch '^session 67 \| MTD \?/\?') {
-    throw "Credits prefix should be disabled by default: $creditsWithoutLabel"
-}
+Assert-Line 'prompt i 1K o 2K | session i 3K o 4K | API 1m session 2m' @('last_call_tokens', 'tokens', 'duration') $null
 $script:ShowSectionLabels = $true
+
 $creditsWithLabel = Remove-StatusLineAnsiSgr (Get-PremiumRequestsSegment $null $null)
 if ($creditsWithLabel -notmatch '^Credits: session 67 \| MTD \?/\?') {
-    throw "Credits prefix should be enabled when configured: $creditsWithLabel"
+    throw "Credits prefix should be enabled by default: $creditsWithLabel"
 }
 $script:ShowSectionLabels = $false
+$creditsWithoutLabel = Remove-StatusLineAnsiSgr (Get-PremiumRequestsSegment $null $null)
+if ($creditsWithoutLabel -notmatch '^session 67 \| MTD \?/\?') {
+    throw "Credits prefix should be hidden when disabled: $creditsWithoutLabel"
+}
+$script:ShowSectionLabels = $true
 
 $script:values = @{
     repo_name = 'owner/repo'

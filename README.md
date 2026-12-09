@@ -11,10 +11,10 @@ A colorful, at-a-glance status line for [GitHub Copilot CLI](https://docs.github
 ## What you see
 
 ```text
-gpt-5.4 (high) [context usage bar] 22% 400K | prompt i 42K o 3K | session i 1.7M (1.6M) o 27K cache w 12K r 85K | API 12m session 54m
+gpt-5.4 (high) [context usage bar] 22% 400K | Tokens: prompt i 42K o 3K | session i 1.7M (1.6M) o 27K cache w 12K r 85K | Time: API 12m session 54m
 D:\GITHUB\my-project | Fix quota bar math | +100 -50
 avatorl/copilot-cli-statusline | 🟢 synced | main +1 staged ~2 unstaged ?3 untracked
-session 67 | MTD 1667/7000 (24%) left 5333 | Dec [quota calendar bar] 3.2d behind (160 credits) | [overage usage bar] 0/500 (0%)
+Credits: session 67 | MTD 1667/7000 (24%) left 5333 | Dec [quota calendar bar] 3.2d behind (160 credits) | [overage usage bar] 0/500 (0%)
 ```
 
 - **Line 1 – session:** active model, context window fill, prompt and session tokens, and API and total session time
@@ -32,7 +32,7 @@ session 67 | MTD 1667/7000 (24%) left 5333 | Dec [quota calendar bar] 3.2d behin
 
 ## Reading it
 
-**Credits** – `session 67 | MTD 1667/7000 (24%) left 5333` means 67 credits used in this session, 1667 of 7000 used this month, and 5333 left. A `?` means that number is not available yet.
+**Credits** – `Credits: session 67 | MTD 1667/7000 (24%) left 5333` means 67 credits used in this session, 1667 of 7000 used this month, and 5333 left. A `?` means that number is not available yet.
 
 **Quota calendar** – a small month-shaped bar comparing time passed with credits used:
 
@@ -130,7 +130,7 @@ If every quota segment (`premium_requests`, `premium_requests_month`, `quota`, `
 When quota lookup is unavailable, line 4 degrades gracefully:
 
 ```text
-session 67 | MTD ?/? | Dec [quota calendar bar] 15/30
+Credits: session 67 | MTD ?/? | Dec [quota calendar bar] 15/30
 ```
 
 In the examples, `[context usage bar]`, `[quota calendar bar]`, and `[overage usage bar]` stand in for the real Unicode/ANSI charts.
@@ -161,7 +161,7 @@ $GitFetchLockTimeoutSeconds = 600
 $QuotaCacheSeconds = 120
 $QuotaApiTimeoutSeconds = 4
 $DurationFallbackMode = 'show-available'
-$ShowSectionLabels = $false
+$ShowSectionLabels = $true
 $SessionNameMaxLength = 50
 $OverageWarningPercent = 75
 $OverageCriticalPercent = 90
@@ -175,7 +175,7 @@ $DebugLog = $false
 | `QuotaCacheSeconds` | How long the on-disk quota cache stays fresh. The API is not called within this window, and live calls (including failed ones) happen at most once per interval. |
 | `QuotaApiTimeoutSeconds` | Timeout for the live quota call. On failure, the cached value is used if one exists. |
 | `DurationFallbackMode` | `show-available` shows API-only or session-only values. `require-both` hides `duration` unless both values exist. |
-| `ShowSectionLabels` | When `$true`, prepends `Tokens:`, `Time:`, and `Credits:` labels to their segments. Defaults to `$false`. |
+| `ShowSectionLabels` | When `$true`, prepends `Tokens:`, `Time:`, and `Credits:` labels to their segments. Defaults to `$true`. |
 | `SessionNameMaxLength` | Fallback cap for `session_name`, in Unicode text elements, used only when terminal width is unavailable. |
 | `OverageWarningPercent` / `OverageCriticalPercent` | Thresholds for the yellow and red overage bar. |
 | `DebugLog` | When `$true`, appends raw stdin payloads to `statusline.stdin.log` next to the script. |
