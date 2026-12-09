@@ -13,7 +13,7 @@ A colorful, at-a-glance status line for [GitHub Copilot CLI](https://docs.github
 ```text
 gpt-5.4 (high) | [context usage bar] 22% 400K | Tokens: last call in 42K out 3K | session in 1.7M out 27K cached 97K | Time: API 12m session 54m
 D:\GITHUB\my-project | Fix quota bar math | +100 -50
-avatorl/copilot-cli-statusline | 🟢 synced | main +1 ~2 ?3
+avatorl/copilot-cli-statusline | 🟢 synced | main +1 staged ~2 unstaged ?3 untracked
 Credits: session 67 | MTD 1667/7000 (24%) left 5333 | Dec [quota calendar bar] 3.2d behind (160 credits) | [overage usage bar] 0/500 (0%)
 ```
 
@@ -44,7 +44,7 @@ Credits: session 67 | MTD 1667/7000 (24%) left 5333 | Dec [quota calendar bar] 3
 | `◆` | Today |
 | `🔴 quota exceeded` | Monthly quota used up. Overage budget is required to continue. |
 
-**Git** – `🟢 synced` means the branch matches its tracking ref and nothing is changed locally. `⚪` marks anything else: `synced dirty`, `ahead N`, `behind N`, `diverged A/B`, or `no upstream`. In `main !1 +1 ~2 ?3`: `!` conflicts, `+` staged, `~` unstaged, `?` untracked.
+**Git** – `🟢 synced` means the branch matches its tracking ref and nothing is changed locally. `⚪` marks anything else: `synced dirty`, `ahead N`, `behind N`, `diverged A/B`, or `no upstream`. In `main !1 +1 staged ~2 unstaged ?3 untracked`, the counts are files: `!` conflicts, `+` staged changes, `~` unstaged changes, and `?` untracked files. The `staged`, `unstaged`, and `untracked` labels are dark grey.
 
 **Colors** – green is fine, yellow is getting high, red needs attention.
 
@@ -118,7 +118,7 @@ The status line is a single, dependency-free PowerShell script (`statusline.ps1`
 | `session_name` | 2 | Copilot session title, normalized to safe single-line text. See [Session name fitting](#session-name-fitting). |
 | `repo_name` | 3 | `owner/repo` from the `origin` remote, right-trimmed with `...` when needed to fit the line. GitHub.com repositories have a clickable terminal hyperlink when supported. Hidden outside git repos or when there is no `origin`. |
 | `git_sync` | 3 | Sync state against the local tracking ref, plus working-tree dirtiness. See [Git](#git). |
-| `git_detail` | 3 | Branch name and conflict (`!`), staged (`+`), unstaged (`~`), and untracked (`?`) counts. |
+| `git_detail` | 3 | Branch name and counts for conflicts (`!`), staged files (`+N staged`), unstaged files (`~N unstaged`), and untracked files (`?N untracked`). |
 | `premium_requests` | 4 | `Credits: session N \| MTD used/limit (N%) left N`. |
 | `premium_requests_month` | Optional | Monthly credits used out of the total quota. |
 | `quota` | 4 | Monthly quota pace calendar. |
