@@ -31,6 +31,7 @@ $QuotaApiTimeoutSeconds = 4
 $DurationFallbackMode = 'show-available'
 # Fallback session-name cap used when the terminal width is unavailable.
 $SessionNameMaxLength = 50
+$StatusLineMinimumVisibleTextElements = 50
 #
 # Overage bar color thresholds (%):
 $OverageWarningPercent = 75
@@ -346,18 +347,6 @@ function Get-Bar($value, [string]$ansiColor, [int]$width = 10) {
 function Get-StatusLineSeparator([string]$leftName, [string]$rightName) {
     if ($leftName -eq 'model' -and $rightName -eq 'context_bar') { return ' ' }
     return $segmentSeparator
-}
-
-# Measures the separators for a sequence of status segments.
-function Get-StatusLineSeparatorsWidth([object[]]$segmentNames) {
-    $width = 0
-    for ($index = 1; $index -lt $segmentNames.Count; $index++) {
-        $separator = Get-StatusLineSeparator $segmentNames[$index - 1] $segmentNames[$index]
-        $separatorWidth = Get-StatusLineCellWidth $separator
-        if ($null -eq $separatorWidth) { return $null }
-        $width += $separatorWidth
-    }
-    return $width
 }
 
 # Joins non-empty segments with dim pipe separators, except model and context bar.
@@ -777,6 +766,35 @@ function Get-SessionNameFallback([string]$value) {
         $starts = [Globalization.StringInfo]::ParseCombiningCharacters($value)
         if ($starts.Length -le $SessionNameMaxLength) { return $value }
         return $value.Substring(0, $starts[$SessionNameMaxLength - 1]) + '…'
+    } catch {
+        return $null
+    }
+}
+
+# Measures the width needed to keep at least the minimum number of text elements.
+function Get-StatusLineMinimumFitWidth([string]$value, [int]$minimumLength, [string]$ellipsis) {
+    try {
+        if ([string]::IsNullOrEmpty($value)) { return 0 }
+        $starts = [Globalization.StringInfo]::ParseCombiningCharacters($value)
+        if ($starts.Length -le $minimumLength) { return Get-StatusLineCellWidth $value }
+
+        $ellipsisStarts = [Globalization.StringInfo]::ParseCombiningCharacters($ellipsis)
+        $prefixCount = [Math]::Max(0, $minimumLength - $ellipsisStarts.Length)
+        $width = Get-StatusLineCellWidth $ellipsis
+        if ($null -eq $width) { return $null }
+
+        for ($index = 0; $index -lt $prefixCount; $index++) {
+            $start = $starts[$index]
+            $length = if (($index + 1) -lt $starts.Length) {
+                $starts[$index + 1] - $start
+            } else {
+                $value.Length - $start
+            }
+            $elementWidth = Get-StatusLineTextElementWidth $value.Substring($start, $length)
+            if ($null -eq $elementWidth) { return $null }
+            $width += $elementWidth
+        }
+        return $width
     } catch {
         return $null
     }
@@ -1503,94 +1521,48 @@ function Build-StatusLine([object[]]$layout) {
         } catch {}
     }
 
-    if ($pathIndex -ge 0) {
+    if ($pathIndex -ge 0 -or $sessionNameIndex -ge 0) {
         try {
             $windowWidth = Get-StatusLineWindowWidth
-            if ($null -ne $windowWidth) {
-                $fixedWidth = 0
-                for ($index = 0; $index -lt $segments.Count; $index++) {
-                    if ($index -eq $pathIndex) { continue }
-                    $segmentWidth = Get-StatusLineCellWidth $segments[$index]
-                    if ($null -eq $segmentWidth) { return Join-StatusSegments $segments.ToArray() $segmentNames.ToArray() }
-                    $fixedWidth += $segmentWidth
+            if ($null -eq $windowWidth) {
+                if ($sessionNameIndex -ge 0) {
+                    $fittedName = Get-SessionNameFallback $segments[$sessionNameIndex]
+                    if ($fittedName) { $segments[$sessionNameIndex] = $fittedName }
                 }
-
-                if ($segments.Count -gt 1) {
-                    $separatorWidth = Get-StatusLineSeparatorsWidth $segmentNames.ToArray()
-                    if ($null -eq $separatorWidth) { return Join-StatusSegments $segments.ToArray() $segmentNames.ToArray() }
-                    $fixedWidth += $separatorWidth
-                }
-
-                $pathBudget = $windowWidth - $fixedWidth
-                if ($pathBudget -lt 3 -and $sessionNameIndex -ge 0) {
-                    $sessionWidth = Get-StatusLineCellWidth $segments[$sessionNameIndex]
-                    if ($null -eq $sessionWidth) { return Join-StatusSegments $segments.ToArray() $segmentNames.ToArray() }
-                    $sessionBudget = $windowWidth - ($fixedWidth - $sessionWidth) - 3
-                    $fittedName = Fit-SessionNameToWidth $segments[$sessionNameIndex] $sessionBudget
-                    if ($fittedName) {
-                        $segments[$sessionNameIndex] = $fittedName
-                    } else {
-                        $segments.RemoveAt($sessionNameIndex)
-                        $segmentNames.RemoveAt($sessionNameIndex)
-                        if ($pathIndex -gt $sessionNameIndex) { $pathIndex-- }
-                        if ($repoNameIndex -gt $sessionNameIndex) { $repoNameIndex-- }
-                        $sessionNameIndex = -1
-                    }
-
-                    $fixedWidth = 0
-                    for ($index = 0; $index -lt $segments.Count; $index++) {
-                        if ($index -eq $pathIndex) { continue }
-                        $fixedWidth += Get-StatusLineCellWidth $segments[$index]
-                    }
-                    if ($segments.Count -gt 1) {
-                        $fixedWidth += Get-StatusLineSeparatorsWidth $segmentNames.ToArray()
-                    }
-                    $pathBudget = $windowWidth - $fixedWidth
-                }
-
-                $pathWidth = Get-StatusLineCellWidth $segments[$pathIndex]
-                if ($null -ne $pathWidth -and $pathWidth -gt $pathBudget) {
-                    $fittedPath = Fit-RepoNameToWidth $segments[$pathIndex] $pathBudget
-                    if ($fittedPath) {
-                        $segments[$pathIndex] = $fittedPath
-                    } else {
-                        $segments.RemoveAt($pathIndex)
-                        $segmentNames.RemoveAt($pathIndex)
-                        if ($sessionNameIndex -gt $pathIndex) { $sessionNameIndex-- }
-                        if ($repoNameIndex -gt $pathIndex) { $repoNameIndex-- }
-                        $pathIndex = -1
-                    }
-                }
-            }
-        } catch {}
-    }
-
-    if ($sessionNameIndex -ge 0) {
-        try {
-            $fixedWidth = 0
-            for ($index = 0; $index -lt $segments.Count; $index++) {
-                if ($index -eq $sessionNameIndex) { continue }
-                $segmentWidth = Get-StatusLineCellWidth $segments[$index]
-                if ($null -eq $segmentWidth) { return Join-StatusSegments $segments.ToArray() $segmentNames.ToArray() }
-                $fixedWidth += $segmentWidth
-            }
-
-            if ($segments.Count -gt 1) {
-                $separatorWidth = Get-StatusLineSeparatorsWidth $segmentNames.ToArray()
-                if ($null -eq $separatorWidth) { return Join-StatusSegments $segments.ToArray() $segmentNames.ToArray() }
-                $fixedWidth += $separatorWidth
-            }
-
-            $windowWidth = Get-StatusLineWindowWidth
-            $budget = if ($null -ne $windowWidth) { $windowWidth - $fixedWidth } else { $null }
-            $fittedName = Fit-SessionNameToWidth $segments[$sessionNameIndex] $budget
-            if ($fittedName) {
-                $segments[$sessionNameIndex] = $fittedName
             } else {
-                $segments.RemoveAt($sessionNameIndex)
-                $segmentNames.RemoveAt($sessionNameIndex)
-                if ($pathIndex -gt $sessionNameIndex) { $pathIndex-- }
-                if ($repoNameIndex -gt $sessionNameIndex) { $repoNameIndex-- }
+                $lineWidth = Get-StatusLineCellWidth (Join-StatusSegments $segments.ToArray() $segmentNames.ToArray())
+                if ($null -eq $lineWidth) { return Join-StatusSegments $segments.ToArray() $segmentNames.ToArray() }
+
+                if ($lineWidth -gt $windowWidth -and $sessionNameIndex -ge 0) {
+                    $sessionWidth = Get-StatusLineCellWidth $segments[$sessionNameIndex]
+                    $minimumSessionWidth = Get-StatusLineMinimumFitWidth `
+                        $segments[$sessionNameIndex] $StatusLineMinimumVisibleTextElements '…'
+                    if ($null -eq $sessionWidth -or $null -eq $minimumSessionWidth) {
+                        return Join-StatusSegments $segments.ToArray() $segmentNames.ToArray()
+                    }
+
+                    $sessionBudget = $windowWidth - ($lineWidth - $sessionWidth)
+                    $sessionBudget = [Math]::Max($sessionBudget, $minimumSessionWidth)
+                    $fittedName = Fit-SessionNameToWidth $segments[$sessionNameIndex] $sessionBudget
+                    if ($fittedName) { $segments[$sessionNameIndex] = $fittedName }
+
+                    $lineWidth = Get-StatusLineCellWidth (Join-StatusSegments $segments.ToArray() $segmentNames.ToArray())
+                    if ($null -eq $lineWidth) { return Join-StatusSegments $segments.ToArray() $segmentNames.ToArray() }
+                }
+
+                if ($lineWidth -gt $windowWidth -and $pathIndex -ge 0) {
+                    $pathWidth = Get-StatusLineCellWidth $segments[$pathIndex]
+                    $minimumPathWidth = Get-StatusLineMinimumFitWidth `
+                        $segments[$pathIndex] $StatusLineMinimumVisibleTextElements '...'
+                    if ($null -eq $pathWidth -or $null -eq $minimumPathWidth) {
+                        return Join-StatusSegments $segments.ToArray() $segmentNames.ToArray()
+                    }
+
+                    $pathBudget = $windowWidth - ($lineWidth - $pathWidth)
+                    $pathBudget = [Math]::Max($pathBudget, $minimumPathWidth)
+                    $fittedPath = Fit-RepoNameToWidth $segments[$pathIndex] $pathBudget
+                    if ($fittedPath) { $segments[$pathIndex] = $fittedPath }
+                }
             }
         } catch {}
     }
