@@ -45,7 +45,7 @@ $OverageCriticalPercent = 90
 #   model              - Active model name
 #   context_bar        - Context-window usage bar and percentage
 #   last_call_tokens   - Token counts for the most recent call
-#   tokens             - Cumulative input / output / cached / reasoning tokens
+#   tokens             - Cumulative input / output / cache write / cache read / reasoning tokens
 #   duration           - API duration plus total session duration
 #
 # Workspace segments (default line 2):
@@ -299,15 +299,14 @@ function Get-OverageAnsiColor($value) {
 # ═════════════════════════════════════════════════════════════════════════════
 
 # Formats a token value with prefix, coloring the prefix dim and the value based on thresholds (e.g. "in 2.3M" where "in" is dim).
-# Special case: "cached" values use default color (no coloring).
+# Cache token values use the default color (same as duration/credits).
 function Format-ColoredToken([string]$prefix, $value) {
     $number = ConvertTo-NullableInt $value
     if ($null -eq $number) { return $null }
     $formattedValue = Format-CompactTokens $number
     $coloredPrefix = "$script:dim$prefix$rst"
     
-    # "cached" values use default color (same as duration/credits)
-    if ($prefix -eq "cached") { return "$coloredPrefix $formattedValue" }
+    if ($prefix -in @("cache w", "cache r")) { return "$coloredPrefix $formattedValue" }
     
     $color = Get-TokenAnsiColor $number
     if ($color) { return "$coloredPrefix $color$formattedValue$rst" }
@@ -970,7 +969,7 @@ function Get-ContextUsageSegment($payload) {
     return [string]::Join(" ", $segments)
 }
 
-# Builds cumulative token segment for line 1: "session in 2.3M out 29K cached 5K".
+# Builds cumulative token segment for line 1: "session in 2.3M out 29K cache w 5K cache r 2K".
 function Get-ContextSummary($payload) {
     if ($null -eq $payload -or $null -eq $payload.context_window) { return $null }
 
@@ -980,10 +979,6 @@ function Get-ContextSummary($payload) {
 
     $cacheRead = ConvertTo-NullableInt $payload.context_window.total_cache_read_tokens
     $cacheWrite = ConvertTo-NullableInt $payload.context_window.total_cache_write_tokens
-    $cachedTokens = if ($null -ne $cacheRead -or $null -ne $cacheWrite) {
-        ($cacheRead ?? 0) + ($cacheWrite ?? 0)
-    } else { $null }
-
     $reasoningTokens = ConvertTo-NullableInt $payload.context_window.total_reasoning_tokens
 
     $segments = New-Object System.Collections.Generic.List[string]
@@ -991,8 +986,10 @@ function Get-ContextSummary($payload) {
     if ($in) { $segments.Add($in) }
     $out = Format-ColoredToken "out" $outputTokens
     if ($out) { $segments.Add($out) }
-    $cached = Format-ColoredToken "cached" $cachedTokens
-    if ($cached) { $segments.Add($cached) }
+    $cacheW = Format-ColoredToken "cache w" $cacheWrite
+    if ($cacheW) { $segments.Add($cacheW) }
+    $cacheR = Format-ColoredToken "cache r" $cacheRead
+    if ($cacheR) { $segments.Add($cacheR) }
     if ($null -ne $reasoningTokens -and $reasoningTokens -gt 0) {
         $reason = Format-ColoredToken "reason" $reasoningTokens
         if ($reason) { $segments.Add($reason) }
