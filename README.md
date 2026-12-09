@@ -12,13 +12,15 @@ A colorful, at-a-glance status line for [GitHub Copilot CLI](https://docs.github
 
 ```text
 gpt-5.4 (high) | [context usage bar] 22% 400K | Tokens: last call in 42K out 3K | session in 1.7M out 27K cached 97K | Time: API 12m session 54m
-D:\GITHUB\my-project | +100 -50 | Fix quota bar math | avatorl/copilot-cli-statusline | 🟢 synced | main +1 ~2 ?3
+D:\GITHUB\my-project | Fix quota bar math | +100 -50
+avatorl/copilot-cli-statusline | 🟢 synced | main +1 ~2 ?3
 Credits: session 67 | MTD 1667/7000 (24%) left 5333 | Dec [quota calendar bar] 3.2d behind (160 credits) | [overage usage bar] 0/500 (0%)
 ```
 
 - **Line 1 – session:** active model, context window fill, last-call and session tokens, and API and total session time
-- **Line 2 – workspace:** working folder, lines added/removed, session name, repository, sync state, and branch changes
-- **Line 3 – credits:** credits used this session and month-to-date, a calendar showing your monthly quota pace, and overage budget
+- **Line 2 – workspace:** working folder, session name, and lines added/removed this session
+- **Line 3 – Git:** repository, upstream sync state, and branch changes
+- **Line 4 – credits:** credits used this session and month-to-date, a calendar showing your monthly quota pace, and overage budget
 
 ### Why use it
 
@@ -75,12 +77,13 @@ You need **Windows**, **[PowerShell 7+](https://github.com/PowerShell/PowerShell
 
 ## Customize
 
-Edit the layout arrays at the top of `statusline.ps1`. Remove, reorder, or move segments between lines. Leave `$Line3Layout` empty to hide the third line.
+Edit the layout arrays at the top of `statusline.ps1`. Remove, reorder, or move segments between lines. Leave `$Line4Layout` empty to hide the credits line.
 
 ```powershell
 $Line1Layout = @('model', 'context_bar', 'last_call_tokens', 'tokens', 'duration')
-$Line2Layout = @('path', 'lines_changed', 'session_name', 'repo_name', 'git_sync', 'git_detail')
-$Line3Layout = @('premium_requests', 'quota', 'overage')
+$Line2Layout = @('path', 'session_name', 'lines_changed')
+$Line3Layout = @('repo_name', 'git_sync', 'git_detail')
+$Line4Layout = @('premium_requests', 'quota', 'overage')
 ```
 
 See [Segments](#segments) and [Settings](#settings) below for all options.
@@ -97,7 +100,7 @@ The status line is a single, dependency-free PowerShell script (`statusline.ps1`
 2. **Gather local & remote state:**
    - Resolves the workspace directory (`cwd` → `workspace.current_dir` → `Get-Location`) and queries local git state (`git remote`, `git status --porcelain=2 --branch`). Stale tracking refs trigger a detached background `git fetch` without blocking the current render.
    - If any quota segment is enabled in the layout, reads the on-disk quota cache (`%LOCALAPPDATA%\copilot-cli-statusline\quota\quota.json`) and refreshes it from `https://api.github.com/copilot_internal/user` via `gh auth token` at most once per `QuotaCacheSeconds`.
-3. **Render lines:** Evaluates each configured segment in `$Line1Layout`, `$Line2Layout`, and `$Line3Layout`, drops any `null` or empty results, joins remaining segments with dim `|` separators, and writes non-empty lines to stdout as UTF-8 with ANSI escape sequences.
+3. **Render lines:** Evaluates each configured segment in `$Line1Layout`, `$Line2Layout`, `$Line3Layout`, and `$Line4Layout`, drops any `null` or empty results, joins remaining segments with dim `|` separators, and writes non-empty lines to stdout as UTF-8 with ANSI escape sequences.
 
 ## Segments
 
@@ -113,18 +116,18 @@ The status line is a single, dependency-free PowerShell script (`statusline.ps1`
 | `path` | 2 | Working folder. Taken from `cwd`, then `workspace.current_dir`, then `Get-Location`. |
 | `lines_changed` | 2 | Lines added this session in green (`+N`) and removed in bright red (`-N`). |
 | `session_name` | 2 | Copilot session title, normalized to safe single-line text. See [Session name fitting](#session-name-fitting). |
-| `repo_name` | 2 | `owner/repo` from the `origin` remote, right-trimmed with `...` when needed to fit the line. GitHub.com repositories have a clickable terminal hyperlink when supported. Hidden outside git repos or when there is no `origin`. |
-| `git_sync` | 2 | Sync state against the local tracking ref, plus working-tree dirtiness. See [Git](#git). |
-| `git_detail` | 2 | Branch name and conflict (`!`), staged (`+`), unstaged (`~`), and untracked (`?`) counts. |
-| `premium_requests` | 3 | `Credits: session N \| MTD used/limit (N%) left N`. |
+| `repo_name` | 3 | `owner/repo` from the `origin` remote, right-trimmed with `...` when needed to fit the line. GitHub.com repositories have a clickable terminal hyperlink when supported. Hidden outside git repos or when there is no `origin`. |
+| `git_sync` | 3 | Sync state against the local tracking ref, plus working-tree dirtiness. See [Git](#git). |
+| `git_detail` | 3 | Branch name and conflict (`!`), staged (`+`), unstaged (`~`), and untracked (`?`) counts. |
+| `premium_requests` | 4 | `Credits: session N \| MTD used/limit (N%) left N`. |
 | `premium_requests_month` | Optional | Monthly credits used out of the total quota. |
-| `quota` | 3 | Monthly quota pace calendar. |
+| `quota` | 4 | Monthly quota pace calendar. |
 | `quota_remaining` | Optional | Remaining monthly credits (`N left`). `premium_requests` already includes this. |
-| `overage` | 3 | `overage [overage usage bar] used/limit (N%)`. Ten `▉` cells colored by percentage used, with unused cells dark grey. Shown when overage is permitted. |
+| `overage` | 4 | `overage [overage usage bar] used/limit (N%)`. Ten `▉` cells colored by percentage used, with unused cells dark grey. Shown when overage is permitted. |
 
 If every quota segment (`premium_requests`, `premium_requests_month`, `quota`, `quota_remaining`, `overage`) is removed from all layouts, the script never calls the quota API.
 
-When quota lookup is unavailable, line 3 degrades gracefully:
+When quota lookup is unavailable, line 4 degrades gracefully:
 
 ```text
 Credits: session 67 | MTD ?/? | Dec [quota calendar bar] 15/30
@@ -146,7 +149,7 @@ The calendar always has one cell per day. Today uses `◆`; deviation colors spi
 
 ### Session name fitting
 
-When the terminal width is available, `repo_name` is right-trimmed with `...` first if the line would wrap; it is omitted if there is not enough room for the ellipsis. The session name is then fitted to the remaining columns and ends with `…` if truncated. Unicode text elements are never split: CJK and emoji take two cells, and combining marks take zero. Other segments are not shortened, so a line can still wrap if they alone exceed the terminal width. When the width is unavailable, `repo_name` is unchanged and `$SessionNameMaxLength` (50 text elements) caps the session name.
+The workspace path, session name, and repository name use dark grey text. When the terminal width is available, the workspace path is shortened with `...` only when needed to keep line 2 on one line. The session name is capped at `$SessionNameMaxLength` text elements (50 by default), then fitted to the remaining width with `…` if needed. On line 3, the repository name remains unchanged when the full Git line fits; otherwise it is shortened with `...` to keep the line on one row. Unicode text elements are never split: CJK and emoji take two cells, and combining marks take zero. When terminal width is unavailable, the session-name cap still applies.
 
 ## Settings
 
@@ -171,7 +174,7 @@ $DebugLog = $false
 | `QuotaCacheSeconds` | How long the on-disk quota cache stays fresh. The API is not called within this window, and live calls (including failed ones) happen at most once per interval. |
 | `QuotaApiTimeoutSeconds` | Timeout for the live quota call. On failure, the cached value is used if one exists. |
 | `DurationFallbackMode` | `show-available` shows API-only or session-only values. `require-both` hides `duration` unless both values exist. |
-| `SessionNameMaxLength` | Cap for `session_name`, in text elements. Used only when the terminal width is unavailable. |
+| `SessionNameMaxLength` | Maximum length for `session_name`, in Unicode text elements. |
 | `OverageWarningPercent` / `OverageCriticalPercent` | Thresholds for the yellow and red overage bar. |
 | `DebugLog` | When `$true`, appends raw stdin payloads to `statusline.stdin.log` next to the script. |
 
@@ -184,6 +187,7 @@ $DebugLog = $false
 | Overage bar | Green below 75%, yellow at 75% and above, red at 90% and above by default. The thresholds are configurable. |
 | Token values | Bright yellow at 10K+, yellow at 100K+, bright red at 1M+, red at 10M+. |
 | `cached` token value | Default text color. |
+| Workspace path, session name, and repository name | Dark grey. |
 | Lines changed | Added lines green, removed lines bright red. |
 | Git sync | A green circle when fully synced and clean, and a dim circle for every other state. The status text uses the default value color; only the fully synced and clean `synced` is green. |
 
