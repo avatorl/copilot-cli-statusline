@@ -11,13 +11,13 @@ A colorful, at-a-glance status line for [GitHub Copilot CLI](https://docs.github
 ## What you see
 
 ```text
-gpt-5.4 (high) | [context usage bar] 22% 400K | Tokens: request i 42K o 3K | session i 1.7M o 27K cache w 12K r 85K | Time: API 12m session 54m
+gpt-5.4 (high) | [context usage bar] 22% 400K | Tokens: prompt i 42K o 3K | session i 1.7M o 27K cache w 12K r 85K | Time: API 12m session 54m
 D:\GITHUB\my-project | Fix quota bar math | +100 -50
 avatorl/copilot-cli-statusline | 🟢 synced | main +1 staged ~2 unstaged ?3 untracked
 Credits: session 67 | MTD 1667/7000 (24%) left 5333 | Dec [quota calendar bar] 3.2d behind (160 credits) | [overage usage bar] 0/500 (0%)
 ```
 
-- **Line 1 – session:** active model, context window fill, request and session tokens, and API and total session time
+- **Line 1 – session:** active model, context window fill, prompt and session tokens, and API and total session time
 - **Line 2 – workspace:** working folder, session name, and lines added/removed this session
 - **Line 3 – Git:** repository, upstream sync state, and branch changes
 - **Line 4 – credits:** credits used this session and month-to-date, a calendar showing your monthly quota pace, and overage budget
@@ -110,7 +110,7 @@ The status line is a single, dependency-free PowerShell script (`statusline.ps1`
 |--------------|--------------|---------------|
 | `model` | 1 | Active model name in cyan. Hidden or control separators in the display name are replaced with plain spaces. |
 | `context_bar` | 1 | A 10-cell context usage bar, rounded percent, and window size. |
-| `last_call_tokens` | 1 | `request` input and output tokens for the most recent model request. Hidden until the payload includes request counts. |
+| `last_call_tokens` | 1 | `prompt` input and output tokens for the most recent model prompt. Hidden until the payload includes prompt counts. |
 | `tokens` | 1 | `Tokens:` section header and `session` totals for input (`i`), output (`o`), cache writes (`cache w`), cache reads (`r`), and reasoning (`reason`, hidden when 0). The header appears before the first available token segment. |
 | `duration` | 1 | `Time:` section header, API duration, and session duration, such as `Time: API 12m session 54m`. The fallback is set by `DurationFallbackMode`. |
 | `path` | 2 | Working folder. Taken from `cwd`, then `workspace.current_dir`, then `Get-Location`. |
@@ -182,7 +182,7 @@ $DebugLog = $false
 
 | Area | Rule |
 |------|------|
-| Context bar | Green below 75%, yellow at 75% and above, red at 90% and above. |
+| Context bar and used percentage | The percentage uses the same color as the filled bar: green below 75%, yellow at 75% and above, red at 90% and above. |
 | Unused context and overage cells | Dark grey, matching future calendar days. |
 | Overage bar | Green below 75%, yellow at 75% and above, red at 90% and above by default. The thresholds are configurable. |
 | Token values | Bright yellow at 10K+, yellow at 100K+, bright red at 1M+, red at 10M+. |
