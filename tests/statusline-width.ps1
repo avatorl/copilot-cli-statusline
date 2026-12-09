@@ -6,7 +6,8 @@ $ast = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [r
 if ($parseErrors.Count) { throw "Script parse errors: $parseErrors" }
 
 $functionNames = @(
-    'Join-StatusSegments', 'Remove-StatusLineAnsiSgr', 'Test-StatusLineEmojiCodePoint',
+    'Get-StatusLineSeparator', 'Get-StatusLineSeparatorsWidth', 'Join-StatusSegments',
+    'Remove-StatusLineAnsiSgr', 'Test-StatusLineEmojiCodePoint',
     'Test-StatusLineWideCodePoint', 'Get-StatusLineTextElementWidth', 'Get-StatusLineCellWidth',
     'Get-SessionNameFallback', 'Fit-SessionNameToWidth', 'Fit-RepoNameToWidth',
     'ConvertTo-NullableInt', 'Format-CompactTokens', 'Get-TokenAnsiColor',
@@ -44,6 +45,9 @@ Assert-Line 'D:\work | session | avatorl/co...' @('path', 'session_name', 'repo_
 Assert-Line 'D:\work | session' @('path', 'repo_name', 'session_name') 19
 Assert-Line 'D:\work | avatorl/copilot-cli-statusline' @('path', 'repo_name') $null
 Assert-Line 'D:\work | session' @('path', 'session_name') 30
+
+$script:values = @{ model = 'gpt-6-luna'; context_bar = '[context bar]' }
+Assert-Line 'gpt-6-luna [context bar]' @('model', 'context_bar') $null
 
 $script:values = @{
     repo_name = 'owner/repo'

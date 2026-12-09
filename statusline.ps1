@@ -342,15 +342,46 @@ function Get-Bar($value, [string]$ansiColor, [int]$width = 10) {
     return "$ansiColor$filledPart$rst$script:unusedBarColor$emptyPart$rst"
 }
 
-# Joins non-empty segments with dim pipe separators.
-function Join-StatusSegments([object[]]$segments) {
-    $clean = New-Object System.Collections.Generic.List[string]
-    foreach ($segment in $segments) {
+# Returns the separator between two status segments.
+function Get-StatusLineSeparator([string]$leftName, [string]$rightName) {
+    if ($leftName -eq 'model' -and $rightName -eq 'context_bar') { return ' ' }
+    return $segmentSeparator
+}
+
+# Measures the separators for a sequence of status segments.
+function Get-StatusLineSeparatorsWidth([object[]]$segmentNames) {
+    $width = 0
+    for ($index = 1; $index -lt $segmentNames.Count; $index++) {
+        $separator = Get-StatusLineSeparator $segmentNames[$index - 1] $segmentNames[$index]
+        $separatorWidth = Get-StatusLineCellWidth $separator
+        if ($null -eq $separatorWidth) { return $null }
+        $width += $separatorWidth
+    }
+    return $width
+}
+
+# Joins non-empty segments with dim pipe separators, except model and context bar.
+function Join-StatusSegments([object[]]$segments, [object[]]$segmentNames) {
+    $joined = New-Object System.Collections.Generic.List[string]
+    $namesAligned = $null -ne $segmentNames -and $segmentNames.Count -eq $segments.Count
+    $previousName = $null
+    for ($index = 0; $index -lt $segments.Count; $index++) {
+        $segment = $segments[$index]
         if ($null -eq $segment) { continue }
         $text = [string]$segment
-        if (-not [string]::IsNullOrWhiteSpace($text)) { $clean.Add($text) }
+        if ([string]::IsNullOrWhiteSpace($text)) { continue }
+        if ($joined.Count -gt 0) {
+            $separator = if ($namesAligned) {
+                Get-StatusLineSeparator $previousName ([string]$segmentNames[$index])
+            } else {
+                $segmentSeparator
+            }
+            $joined.Add($separator)
+        }
+        $joined.Add($text)
+        $previousName = if ($namesAligned) { [string]$segmentNames[$index] } else { $null }
     }
-    return [string]::Join($segmentSeparator, $clean)
+    return [string]::Join('', $joined)
 }
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -803,10 +834,14 @@ function Fit-RepoNameToWidth([string]$value, [int]$budget) {
     return $value.Substring(0, $end) + '...'
 }
 
-# Returns the current console width when it is positive and available.
+# Returns the current terminal width from the console or PowerShell host.
 function Get-StatusLineWindowWidth {
     try {
         $width = [Console]::WindowWidth
+        if ($width -gt 0) { return $width }
+    } catch {}
+    try {
+        $width = $Host.UI.RawUI.WindowSize.Width
         if ($width -gt 0) { return $width }
     } catch {}
     return $null
@@ -1422,6 +1457,7 @@ function Resolve-Segment([string]$name) {
 # per-segment call so one broken segment cannot take out an entire line.
 function Build-StatusLine([object[]]$layout) {
     $segments = New-Object System.Collections.Generic.List[string]
+    $segmentNames = New-Object System.Collections.Generic.List[string]
     $pathIndex = -1
     $sessionNameIndex = -1
     $repoNameIndex = -1
@@ -1441,6 +1477,7 @@ function Build-StatusLine([object[]]$layout) {
             if ($name -eq 'session_name') { $sessionNameIndex = $segments.Count }
             if ($name -eq 'repo_name') { $repoNameIndex = $segments.Count }
             $segments.Add([string]$value)
+            $segmentNames.Add([string]$name)
         }
     }
 
@@ -1448,7 +1485,7 @@ function Build-StatusLine([object[]]$layout) {
         try {
             $windowWidth = Get-StatusLineWindowWidth
             if ($null -ne $windowWidth) {
-                $lineWidth = Get-StatusLineCellWidth (Join-StatusSegments $segments.ToArray())
+                $lineWidth = Get-StatusLineCellWidth (Join-StatusSegments $segments.ToArray() $segmentNames.ToArray())
                 $repoWidth = Get-StatusLineCellWidth $segments[$repoNameIndex]
                 if ($null -ne $lineWidth -and $null -ne $repoWidth -and $lineWidth -gt $windowWidth) {
                     $fittedRepo = Fit-RepoNameToWidth $segments[$repoNameIndex] ($repoWidth - ($lineWidth - $windowWidth))
@@ -1456,7 +1493,9 @@ function Build-StatusLine([object[]]$layout) {
                         $segments[$repoNameIndex] = $fittedRepo
                     } else {
                         $segments.RemoveAt($repoNameIndex)
+                        $segmentNames.RemoveAt($repoNameIndex)
                         if ($sessionNameIndex -gt $repoNameIndex) { $sessionNameIndex-- }
+                        if ($pathIndex -gt $repoNameIndex) { $pathIndex-- }
                         $repoNameIndex = -1
                     }
                 }
@@ -1472,26 +1511,28 @@ function Build-StatusLine([object[]]$layout) {
                 for ($index = 0; $index -lt $segments.Count; $index++) {
                     if ($index -eq $pathIndex) { continue }
                     $segmentWidth = Get-StatusLineCellWidth $segments[$index]
-                    if ($null -eq $segmentWidth) { return Join-StatusSegments $segments.ToArray() }
+                    if ($null -eq $segmentWidth) { return Join-StatusSegments $segments.ToArray() $segmentNames.ToArray() }
                     $fixedWidth += $segmentWidth
                 }
 
                 if ($segments.Count -gt 1) {
-                    $separatorWidth = Get-StatusLineCellWidth $segmentSeparator
-                    if ($null -eq $separatorWidth) { return Join-StatusSegments $segments.ToArray() }
-                    $fixedWidth += $separatorWidth * ($segments.Count - 1)
+                    $separatorWidth = Get-StatusLineSeparatorsWidth $segmentNames.ToArray()
+                    if ($null -eq $separatorWidth) { return Join-StatusSegments $segments.ToArray() $segmentNames.ToArray() }
+                    $fixedWidth += $separatorWidth
                 }
 
                 $pathBudget = $windowWidth - $fixedWidth
                 if ($pathBudget -lt 3 -and $sessionNameIndex -ge 0) {
                     $sessionWidth = Get-StatusLineCellWidth $segments[$sessionNameIndex]
-                    if ($null -eq $sessionWidth) { return Join-StatusSegments $segments.ToArray() }
+                    if ($null -eq $sessionWidth) { return Join-StatusSegments $segments.ToArray() $segmentNames.ToArray() }
                     $sessionBudget = $windowWidth - ($fixedWidth - $sessionWidth) - 3
                     $fittedName = Fit-SessionNameToWidth $segments[$sessionNameIndex] $sessionBudget
                     if ($fittedName) {
                         $segments[$sessionNameIndex] = $fittedName
                     } else {
                         $segments.RemoveAt($sessionNameIndex)
+                        $segmentNames.RemoveAt($sessionNameIndex)
+                        if ($pathIndex -gt $sessionNameIndex) { $pathIndex-- }
                         if ($repoNameIndex -gt $sessionNameIndex) { $repoNameIndex-- }
                         $sessionNameIndex = -1
                     }
@@ -1502,7 +1543,7 @@ function Build-StatusLine([object[]]$layout) {
                         $fixedWidth += Get-StatusLineCellWidth $segments[$index]
                     }
                     if ($segments.Count -gt 1) {
-                        $fixedWidth += (Get-StatusLineCellWidth $segmentSeparator) * ($segments.Count - 1)
+                        $fixedWidth += Get-StatusLineSeparatorsWidth $segmentNames.ToArray()
                     }
                     $pathBudget = $windowWidth - $fixedWidth
                 }
@@ -1514,6 +1555,7 @@ function Build-StatusLine([object[]]$layout) {
                         $segments[$pathIndex] = $fittedPath
                     } else {
                         $segments.RemoveAt($pathIndex)
+                        $segmentNames.RemoveAt($pathIndex)
                         if ($sessionNameIndex -gt $pathIndex) { $sessionNameIndex-- }
                         if ($repoNameIndex -gt $pathIndex) { $repoNameIndex-- }
                         $pathIndex = -1
@@ -1529,14 +1571,14 @@ function Build-StatusLine([object[]]$layout) {
             for ($index = 0; $index -lt $segments.Count; $index++) {
                 if ($index -eq $sessionNameIndex) { continue }
                 $segmentWidth = Get-StatusLineCellWidth $segments[$index]
-                if ($null -eq $segmentWidth) { return Join-StatusSegments $segments.ToArray() }
+                if ($null -eq $segmentWidth) { return Join-StatusSegments $segments.ToArray() $segmentNames.ToArray() }
                 $fixedWidth += $segmentWidth
             }
 
             if ($segments.Count -gt 1) {
-                $separatorWidth = Get-StatusLineCellWidth $segmentSeparator
-                if ($null -eq $separatorWidth) { return Join-StatusSegments $segments.ToArray() }
-                $fixedWidth += $separatorWidth * ($segments.Count - 1)
+                $separatorWidth = Get-StatusLineSeparatorsWidth $segmentNames.ToArray()
+                if ($null -eq $separatorWidth) { return Join-StatusSegments $segments.ToArray() $segmentNames.ToArray() }
+                $fixedWidth += $separatorWidth
             }
 
             $windowWidth = Get-StatusLineWindowWidth
@@ -1546,6 +1588,8 @@ function Build-StatusLine([object[]]$layout) {
                 $segments[$sessionNameIndex] = $fittedName
             } else {
                 $segments.RemoveAt($sessionNameIndex)
+                $segmentNames.RemoveAt($sessionNameIndex)
+                if ($pathIndex -gt $sessionNameIndex) { $pathIndex-- }
                 if ($repoNameIndex -gt $sessionNameIndex) { $repoNameIndex-- }
             }
         } catch {}
@@ -1564,7 +1608,7 @@ function Build-StatusLine([object[]]$layout) {
         $segments[$repoNameIndex] = "`e]8;;$url`e\$($segments[$repoNameIndex])`e]8;;`e\"
     }
 
-    try { return Join-StatusSegments $segments.ToArray() } catch { return $null }
+    try { return Join-StatusSegments $segments.ToArray() $segmentNames.ToArray() } catch { return $null }
 }
 
 $line1 = Build-StatusLine $Line1Layout
