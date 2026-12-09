@@ -44,7 +44,7 @@ $OverageCriticalPercent = 90
 # Session segments (default line 1):
 #   model              - Active model name
 #   context_bar        - Context-window usage bar and percentage
-#   last_call_tokens   - Token counts for the most recent call
+#   last_call_tokens   - Token counts for the most recent model request
 #   tokens             - Cumulative input / output / cache write / read / reasoning tokens
 #   duration           - API duration plus total session duration
 #
@@ -96,7 +96,7 @@ $Line4Layout = @(
 #
 # Renders up to four configurable status lines from Copilot's JSON payload piped to stdin.
 #
-# LINE 1: model | context bar % size | Tokens: last-call and session tokens | Time: API and session durations
+# LINE 1: model | context bar % size | Tokens: request and session tokens | Time: API and session durations
 #         (configurable — see $Line1Layout above)
 # LINE 2: cwd path | session name | +lines -lines
 #         (configurable — see $Line2Layout above)
@@ -313,7 +313,7 @@ function Format-ColoredToken([string]$prefix, $value) {
     return "$coloredPrefix $formattedValue"
 }
 
-# Last-call token size segment — shows tokens for the most recent call (input/output)
+# Request token segment — shows input/output tokens for the most recent model request.
 function Get-LastCallTokensSegment($payload) {
     if ($null -eq $payload -or -not $payload.context_window) { return $null }
     $cw = $payload.context_window
@@ -323,7 +323,7 @@ function Get-LastCallTokensSegment($payload) {
     $parts = @()
     if ($in -ne $null) { $parts += Format-ColoredToken 'in' $in }
     if ($out -ne $null) { $parts += Format-ColoredToken 'out' $out }
-    return "$($script:dim)last call$rst $([string]::Join(' ', $parts))"
+    return "$($script:dim)request$rst $([string]::Join(' ', $parts))"
 }
 
 
