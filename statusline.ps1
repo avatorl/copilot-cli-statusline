@@ -45,7 +45,7 @@ $OverageCriticalPercent = 90
 #   model              - Active model name
 #   context_bar        - Context-window usage bar and percentage
 #   last_call_tokens   - Token counts for the most recent call
-#   tokens             - Cumulative input / output / cache write / cache read / reasoning tokens
+#   tokens             - Cumulative input / output / cache write / read / reasoning tokens
 #   duration           - API duration plus total session duration
 #
 # Workspace segments (default line 2):
@@ -306,7 +306,7 @@ function Format-ColoredToken([string]$prefix, $value) {
     $formattedValue = Format-CompactTokens $number
     $coloredPrefix = "$script:dim$prefix$rst"
     
-    if ($prefix -in @("cache w", "cache r")) { return "$coloredPrefix $formattedValue" }
+    if ($prefix -in @("cache w", "r")) { return "$coloredPrefix $formattedValue" }
     
     $color = Get-TokenAnsiColor $number
     if ($color) { return "$coloredPrefix $color$formattedValue$rst" }
@@ -969,7 +969,7 @@ function Get-ContextUsageSegment($payload) {
     return [string]::Join(" ", $segments)
 }
 
-# Builds cumulative token segment for line 1: "session in 2.3M out 29K cache w 5K cache r 2K".
+# Builds cumulative token segment for line 1: "session in 2.3M out 29K cache w 5K r 2K".
 function Get-ContextSummary($payload) {
     if ($null -eq $payload -or $null -eq $payload.context_window) { return $null }
 
@@ -988,7 +988,7 @@ function Get-ContextSummary($payload) {
     if ($out) { $segments.Add($out) }
     $cacheW = Format-ColoredToken "cache w" $cacheWrite
     if ($cacheW) { $segments.Add($cacheW) }
-    $cacheR = Format-ColoredToken "cache r" $cacheRead
+    $cacheR = Format-ColoredToken "r" $cacheRead
     if ($cacheR) { $segments.Add($cacheR) }
     if ($null -ne $reasoningTokens -and $reasoningTokens -gt 0) {
         $reason = Format-ColoredToken "reason" $reasoningTokens
