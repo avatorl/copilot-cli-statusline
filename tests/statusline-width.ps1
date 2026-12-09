@@ -118,7 +118,7 @@ $summaryPayload = [PSCustomObject]@{
     }
 }
 $summary = Remove-StatusLineAnsiSgr (Get-ContextSummary $summaryPayload)
-if ($summary -notmatch 'session i 14\.5M \(0\.2M\) o 76K cache w 199K r 14\.3M reason 49K') {
+if ($summary -notmatch 'session i 14\.5M \(200K\) o 76K cache w 199K r 14\.3M reason 49K') {
     throw "Input/cache-read summary is incorrect: $summary"
 }
 
