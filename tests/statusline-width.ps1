@@ -12,7 +12,8 @@ $functionNames = @(
     'Get-SessionNameFallback', 'Get-StatusLineMinimumFitWidth',
     'Fit-SessionNameToWidth', 'Fit-RepoNameToWidth',
     'ConvertTo-NullableInt', 'Format-CompactTokens', 'Get-TokenAnsiColor',
-    'Format-ColoredToken', 'Get-ContextSummary', 'Get-GitDetailSegment', 'Build-StatusLine'
+    'Format-ColoredToken', 'Get-ContextSummary', 'Get-PremiumRequestsSegment',
+    'Get-GitDetailSegment', 'Build-StatusLine'
 )
 foreach ($name in $functionNames) {
     $definition = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
@@ -23,6 +24,7 @@ foreach ($name in $functionNames) {
 $segmentSeparator = " $([char]27)[2m|$([char]27)[0m "
 $script:dim = "$([char]27)[90m"
 $script:rst = "$([char]27)[0m"
+$script:lightGrey = $script:rst
 $red = "$([char]27)[31m"
 $brightRed = "$([char]27)[91m"
 $yellow = "$([char]27)[33m"
@@ -31,9 +33,11 @@ $SessionNameMaxLength = 50
 $StatusLineMinimumVisibleTextElements = 50
 $script:values = @{}
 $script:windowWidth = $null
+$script:ShowSectionLabels = $false
 $gitRemoteData = $null
 function Resolve-Segment([string]$name) { return $script:values[$name] }
 function Get-StatusLineWindowWidth { return $script:windowWidth }
+function Get-SessionCreditsUsed($payload) { return 67 }
 
 function Assert-Line([string]$expected, [object[]]$layout, [object]$width, [switch]$AllowOverflow) {
     $script:windowWidth = $width
@@ -54,6 +58,27 @@ Assert-Line 'D:\work | session' @('path', 'session_name') 30
 
 $script:values = @{ model = 'gpt-6-luna'; context_bar = '[context bar]' }
 Assert-Line 'gpt-6-luna [context bar]' @('model', 'context_bar') $null
+
+$script:values = @{
+    last_call_tokens = 'prompt i 1K o 2K'
+    tokens = 'session i 3K o 4K'
+    duration = 'API 1m session 2m'
+}
+Assert-Line 'prompt i 1K o 2K | session i 3K o 4K | API 1m session 2m' @('last_call_tokens', 'tokens', 'duration') $null
+$script:ShowSectionLabels = $true
+Assert-Line 'Tokens: prompt i 1K o 2K | session i 3K o 4K | Time: API 1m session 2m' @('last_call_tokens', 'tokens', 'duration') $null
+$script:ShowSectionLabels = $false
+
+$creditsWithoutLabel = Remove-StatusLineAnsiSgr (Get-PremiumRequestsSegment $null $null)
+if ($creditsWithoutLabel -notmatch '^session 67 \| MTD \?/\?') {
+    throw "Credits prefix should be disabled by default: $creditsWithoutLabel"
+}
+$script:ShowSectionLabels = $true
+$creditsWithLabel = Remove-StatusLineAnsiSgr (Get-PremiumRequestsSegment $null $null)
+if ($creditsWithLabel -notmatch '^Credits: session 67 \| MTD \?/\?') {
+    throw "Credits prefix should be enabled when configured: $creditsWithLabel"
+}
+$script:ShowSectionLabels = $false
 
 $script:values = @{
     repo_name = 'owner/repo'

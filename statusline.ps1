@@ -29,6 +29,8 @@ $QuotaApiTimeoutSeconds = 4
 #   show-available = show API and session durations when both exist, otherwise whichever exists
 #   require-both   = hide the duration segment unless both API and total durations exist
 $DurationFallbackMode = 'show-available'
+# Set to $true to show "Tokens:", "Time:", and "Credits:" segment prefixes.
+$ShowSectionLabels = $false
 # Fallback session-name cap used when the terminal width is unavailable.
 $SessionNameMaxLength = 50
 $StatusLineMinimumVisibleTextElements = 50
@@ -97,7 +99,7 @@ $Line4Layout = @(
 #
 # Renders up to four configurable status lines from Copilot's JSON payload piped to stdin.
 #
-# LINE 1: model | context bar % size | Tokens: prompt and session tokens | Time: API and session durations
+# LINE 1: model | context bar % size | prompt and session tokens | API and session durations
 #         (configurable — see $Line1Layout above)
 # LINE 2: cwd path | session name | +lines -lines
 #         (configurable — see $Line2Layout above)
@@ -1240,8 +1242,8 @@ function Get-MonthlyPremiumRequestsSegment($quotaData) {
     return "$($quotaData.UsedRequests) of $($quotaData.Entitlement)"
 }
 
-# Builds the combined credits segment: "Credits: session 67 | MTD 1667/7000 (24%) left 5333".
-# "Credits:" and numbers use the terminal default foreground; labels and separators are dim grey.
+# Builds the combined credits segment: "session 67 | MTD 1667/7000 (24%) left 5333".
+# The optional "Credits:" prefix and numbers use the terminal default foreground; labels and separators are dim grey.
 function Get-PremiumRequestsSegment($payload, $quotaData) {
     $sessionCredits = Get-SessionCreditsUsed $payload
     $monthUsed = if ($quotaData) { $quotaData.UsedRequests } else { $null }
@@ -1267,7 +1269,8 @@ function Get-PremiumRequestsSegment($payload, $quotaData) {
         $leftSuffix = " ${dim}left$rst $lightGrey$remaining$rst"
     }
 
-    return "${lightGrey}Credits:${rst} ${dim}session${rst} $lightGrey$sessionText$rst$segmentSeparator${dim}MTD${rst} $lightGrey$monthUsedText$rst$dim/$rst$lightGrey$entitlementText$rst$pctSuffix$leftSuffix"
+    $creditsPrefix = if ($script:ShowSectionLabels) { "${lightGrey}Credits:${rst} " } else { "" }
+    return "$creditsPrefix${dim}session${rst} $lightGrey$sessionText$rst$segmentSeparator${dim}MTD${rst} $lightGrey$monthUsedText$rst$dim/$rst$lightGrey$entitlementText$rst$pctSuffix$leftSuffix"
 }
 
 # Builds the remaining monthly credits segment: "5333 left".
@@ -1484,9 +1487,11 @@ function Build-StatusLine([object[]]$layout) {
         try { $value = Resolve-Segment ([string]$name) } catch { $value = $null }
         if ($null -ne $value -and -not [string]::IsNullOrWhiteSpace([string]$value)) {
             if ($name -in @('last_call_tokens', 'tokens') -and -not $tokensHeaderAdded) {
-                $value = "$($script:lightGrey)Tokens:$($script:rst) $value"
+                if ($script:ShowSectionLabels) {
+                    $value = "$($script:lightGrey)Tokens:$($script:rst) $value"
+                }
                 $tokensHeaderAdded = $true
-            } elseif ($name -eq 'duration') {
+            } elseif ($name -eq 'duration' -and $script:ShowSectionLabels) {
                 $value = "$($script:lightGrey)Time:$($script:rst) $value"
             }
             if ($name -eq 'path') { $pathIndex = $segments.Count }
