@@ -11,10 +11,10 @@ A colorful, at-a-glance status line for [GitHub Copilot CLI](https://docs.github
 ## What you see
 
 ```text
-gpt-5.4 (high) [context usage bar] 22% 400K | Tokens: prompt i 42K o 3K | session i 1.7M (1.6M) o 27K cache w 12K r 85K | Time: API 12m session 54m
+gpt-5.4 (high) [context usage bar] 22% 400K | prompt i 42K o 3K | session i 1.7M (1.6M) o 27K cache w 12K r 85K | API 12m session 54m
 D:\GITHUB\my-project | Fix quota bar math | +100 -50
 avatorl/copilot-cli-statusline | 🟢 synced | main +1 staged ~2 unstaged ?3 untracked
-Credits: session 67 | MTD 1667/7000 (24%) left 5333 | Dec [quota calendar bar] 3.2d behind (160 credits) | [overage usage bar] 0/500 (0%)
+session 67 | MTD 1667/7000 (24%) left 5333 | Dec [quota calendar bar] 3.2d behind (160 credits) | [overage usage bar] 0/500 (0%)
 ```
 
 - **Line 1 – session:** active model, context window fill, prompt and session tokens, and API and total session time
@@ -32,7 +32,7 @@ Credits: session 67 | MTD 1667/7000 (24%) left 5333 | Dec [quota calendar bar] 3
 
 ## Reading it
 
-**Credits** – `Credits: session 67 | MTD 1667/7000 (24%) left 5333` means 67 credits used in this session, 1667 of 7000 used this month, and 5333 left. A `?` means that number is not available yet.
+**Credits** – `session 67 | MTD 1667/7000 (24%) left 5333` means 67 credits used in this session, 1667 of 7000 used this month, and 5333 left. A `?` means that number is not available yet.
 
 **Quota calendar** – a small month-shaped bar comparing time passed with credits used:
 
@@ -111,15 +111,15 @@ The status line is a single, dependency-free PowerShell script (`statusline.ps1`
 | `model` | 1 | Active model name in cyan. Hidden or control separators in the display name are replaced with plain spaces. |
 | `context_bar` | 1 | A 10-cell context usage bar, rounded percent, and window size. |
 | `last_call_tokens` | 1 | `prompt` input and output tokens for the most recent model prompt. Hidden until the payload includes prompt counts. |
-| `tokens` | 1 | `Tokens:` section header and `session` totals for input (`i`), output (`o`), cache writes (`cache w`), cache reads (`r`), and reasoning (`reason`, hidden when 0). All token values use threshold-based colors. When cache-read tokens are available, `i` also shows the uncached input amount in grey parentheses, with the amount using the same compact format and color rules, for example `i 14.5M (200K)`. The header appears before the first available token segment. |
-| `duration` | 1 | `Time:` section header, API duration, and session duration, such as `Time: API 12m session 54m`. The fallback is set by `DurationFallbackMode`. |
+| `tokens` | 1 | Optional `Tokens:` label and `session` totals for input (`i`), output (`o`), cache writes (`cache w`), cache reads (`r`), and reasoning (`reason`, hidden when 0). All token values use threshold-based colors. When cache-read tokens are available, `i` also shows the uncached input amount in grey parentheses, with the amount using the same compact format and color rules, for example `i 14.5M (200K)`. |
+| `duration` | 1 | Optional `Time:` label, API duration, and session duration, such as `API 12m session 54m`. The fallback is set by `DurationFallbackMode`. |
 | `path` | 2 | Working folder. Taken from `cwd`, then `workspace.current_dir`, then `Get-Location`. |
 | `lines_changed` | 2 | Lines added this session in green (`+N`) and removed in bright red (`-N`). |
 | `session_name` | 2 | Copilot session title, normalized to safe single-line text. See [Session name fitting](#session-name-fitting). |
 | `repo_name` | 3 | `owner/repo` from the `origin` remote, right-trimmed with `...` when needed to fit the line. GitHub.com repositories have a clickable terminal hyperlink when supported. Hidden outside git repos or when there is no `origin`. |
 | `git_sync` | 3 | Sync state against the local tracking ref, plus working-tree dirtiness. See [Git](#git). |
 | `git_detail` | 3 | Branch name and counts for conflicts (`!`), staged files (`+N staged`), unstaged files (`~N unstaged`), and untracked files (`?N untracked`). |
-| `premium_requests` | 4 | `Credits: session N \| MTD used/limit (N%) left N`. |
+| `premium_requests` | 4 | `session N \| MTD used/limit (N%) left N`, with an optional `Credits:` prefix. |
 | `premium_requests_month` | Optional | Monthly credits used out of the total quota. |
 | `quota` | 4 | Monthly quota pace calendar. |
 | `quota_remaining` | Optional | Remaining monthly credits (`N left`). `premium_requests` already includes this. |
@@ -130,7 +130,7 @@ If every quota segment (`premium_requests`, `premium_requests_month`, `quota`, `
 When quota lookup is unavailable, line 4 degrades gracefully:
 
 ```text
-Credits: session 67 | MTD ?/? | Dec [quota calendar bar] 15/30
+session 67 | MTD ?/? | Dec [quota calendar bar] 15/30
 ```
 
 In the examples, `[context usage bar]`, `[quota calendar bar]`, and `[overage usage bar]` stand in for the real Unicode/ANSI charts.
@@ -161,6 +161,7 @@ $GitFetchLockTimeoutSeconds = 600
 $QuotaCacheSeconds = 120
 $QuotaApiTimeoutSeconds = 4
 $DurationFallbackMode = 'show-available'
+$ShowSectionLabels = $false
 $SessionNameMaxLength = 50
 $OverageWarningPercent = 75
 $OverageCriticalPercent = 90
@@ -174,6 +175,7 @@ $DebugLog = $false
 | `QuotaCacheSeconds` | How long the on-disk quota cache stays fresh. The API is not called within this window, and live calls (including failed ones) happen at most once per interval. |
 | `QuotaApiTimeoutSeconds` | Timeout for the live quota call. On failure, the cached value is used if one exists. |
 | `DurationFallbackMode` | `show-available` shows API-only or session-only values. `require-both` hides `duration` unless both values exist. |
+| `ShowSectionLabels` | When `$true`, prepends `Tokens:`, `Time:`, and `Credits:` labels to their segments. Defaults to `$false`. |
 | `SessionNameMaxLength` | Fallback cap for `session_name`, in Unicode text elements, used only when terminal width is unavailable. |
 | `OverageWarningPercent` / `OverageCriticalPercent` | Thresholds for the yellow and red overage bar. |
 | `DebugLog` | When `$true`, appends raw stdin payloads to `statusline.stdin.log` next to the script. |
