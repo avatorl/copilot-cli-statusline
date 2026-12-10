@@ -44,7 +44,7 @@ Credits: session 67 | MTD 1667/7000 (24%) left 5333 | Dec [quota calendar bar] 3
 | `◆` | Today |
 | `🔴 quota exceeded` | Monthly quota used up. Overage budget is required to continue. |
 
-**Git** – `🟢 synced` means the branch matches its tracking ref and nothing is changed locally. `⚪` marks anything else: `synced dirty`, `ahead N`, `behind N`, `diverged A/B`, or `no upstream`. Repository name, sync-state text, and branch name are light grey; the status indicator remains green when synced and clean and dim for other states. In `main !1 +1 staged ~2 unstaged ?3 untracked`, the counts are files: `!` conflicts, `+` staged changes, `~` unstaged changes, and `?` untracked files. The `staged`, `unstaged`, and `untracked` labels are dark grey.
+**Git** – `🟢 synced` means the branch matches its tracking ref and nothing is changed locally. `⚪` marks anything else: `synced dirty`, `ahead N`, `behind N`, `diverged A/B`, or `no upstream`. The repository name is light grey; sync-state text and the branch name use the terminal's default foreground. The status indicator remains green when synced and clean and dim for other states. In `main !1 +1 staged ~2 unstaged ?3 untracked`, the counts are files: `!` conflicts, `+` staged changes, `~` unstaged changes, and `?` untracked files. The `staged`, `unstaged`, and `untracked` labels are dark grey.
 
 **Colors** – green is fine, yellow is getting high, red needs attention.
 
@@ -149,7 +149,7 @@ The calendar always has one cell per day. Today uses `◆`; deviation colors spi
 
 ### Session name fitting
 
-The workspace path uses light grey text; the session name uses dark grey text. On line 3, the repository name, sync-state text, and branch name use light grey. When terminal width is available, the full workspace path is preserved while the session name is shortened first to fit line 2. If the line still does not fit once the session name reaches 50 text elements, the path is shortened with `...` as needed, but neither value is shortened below 50 text elements. If those minimums cannot fit with the local-edit segment, line 2 may wrap. On line 3, the repository name remains unchanged when the full Git line fits; otherwise it is shortened with `...` to keep the line on one row. Unicode text elements are never split: CJK and emoji take two cells, and combining marks take zero. When terminal width is unavailable, `$SessionNameMaxLength` (50 text elements) caps the session name and the workspace path remains full.
+The workspace path uses light grey text; the session name uses dark grey text. On line 3, the repository name uses light grey, while sync-state text and the branch name use the terminal's default foreground. When terminal width is available, the full workspace path is preserved while the session name is shortened first to fit line 2. If the line still does not fit once the session name reaches 50 text elements, the path is shortened with `...` as needed, but neither value is shortened below 50 text elements. If those minimums cannot fit with the local-edit segment, line 2 may wrap. On line 3, the repository name remains unchanged when the full Git line fits; otherwise it is shortened with `...` to keep the line on one row. Unicode text elements are never split: CJK and emoji take two cells, and combining marks take zero. When terminal width is unavailable, `$SessionNameMaxLength` (50 text elements) caps the session name and the workspace path remains full.
 
 ## Settings
 
@@ -193,7 +193,7 @@ $DebugLog = $false
 | Primary values | Terminal default foreground. |
 | Session name | Dark grey. |
 | Lines changed | Added lines green, removed lines bright red. |
-| Git line | Repository name, sync-state text, and branch name are light grey. The sync indicator is a green circle when fully synced and clean, and a dim circle for every other state. |
+| Git line | Repository name is light grey. Sync-state text and branch name use the terminal's default foreground. The sync indicator is a green circle when fully synced and clean, and a dim circle for every other state. |
 
 ## Reliability
 

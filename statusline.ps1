@@ -941,7 +941,7 @@ function Get-TotalDurationDisplay($payload) {
 # Builds the upstream sync segment from the local git snapshot.
 # A green circle and "synced" label mean the local branch matches the local tracking ref and the working tree is clean.
 # A dim circle means the branch is not in the fully synced/clean state.
-# Status labels render in light grey; the status indicator retains its state color.
+# Status labels use the terminal's default foreground; the status indicator retains its state color.
 function Get-GitSyncSegment($gitSnapshot) {
     if ($null -eq $gitSnapshot -or -not $gitSnapshot.IsGitRepo) { return $null }
 
@@ -949,7 +949,7 @@ function Get-GitSyncSegment($gitSnapshot) {
     $dirtyTextSuffix = if ($dirty) { ' dirty' } else { '' }
 
     if ([string]::IsNullOrWhiteSpace($gitSnapshot.Upstream)) {
-        return "$dim⚪$rst$labelGrey no upstream$dirtyTextSuffix$rst"
+        return "$dim⚪$rst no upstream$dirtyTextSuffix"
     }
 
     $ahead = if ($null -ne $gitSnapshot.Ahead) { [int]$gitSnapshot.Ahead } else { 0 }
@@ -958,24 +958,24 @@ function Get-GitSyncSegment($gitSnapshot) {
     # Fully synced and clean: green
     if ($ahead -eq 0 -and $behind -eq 0) {
         if (-not $dirty) {
-            return "$green🟢$rst$labelGrey synced$rst"
+            return "$green🟢$rst synced"
         } else {
-            # Synced but working tree has local edits: dim circle with a light-grey label.
-            return "$dim⚪$rst$labelGrey synced dirty$rst"
+            # Synced but working tree has local edits: dim circle with a default-color label.
+            return "$dim⚪$rst synced dirty"
         }
     }
 
     if ($ahead -gt 0 -and $behind -gt 0) {
-        return "$dim⚪$rst$labelGrey diverged $ahead/$behind$dirtyTextSuffix$rst"
+        return "$dim⚪$rst diverged $ahead/$behind$dirtyTextSuffix"
     }
     if ($ahead -gt 0) {
-        return "$dim⚪$rst$labelGrey ahead $ahead$dirtyTextSuffix$rst"
+        return "$dim⚪$rst ahead $ahead$dirtyTextSuffix"
     }
     if ($behind -gt 0) {
-        return "$dim⚪$rst$labelGrey behind $behind$dirtyTextSuffix$rst"
+        return "$dim⚪$rst behind $behind$dirtyTextSuffix"
     }
 
-    return "$dim⚪$rst$labelGrey no upstream$dirtyTextSuffix$rst"
+    return "$dim⚪$rst no upstream$dirtyTextSuffix"
 }
 
 # Builds a compact git detail segment: branch name plus local change counts when present.
@@ -984,7 +984,7 @@ function Get-GitDetailSegment($gitSnapshot) {
 
     $parts = New-Object System.Collections.Generic.List[string]
     if (-not [string]::IsNullOrWhiteSpace($gitSnapshot.Branch) -and $gitSnapshot.Branch -ne '(unknown)') {
-        $parts.Add("$labelGrey$($gitSnapshot.Branch)$rst")
+        $parts.Add([string]$gitSnapshot.Branch)
     }
     if ($gitSnapshot.ConflictCount -gt 0) {
         $parts.Add("$brightRed!$($gitSnapshot.ConflictCount)$rst")
