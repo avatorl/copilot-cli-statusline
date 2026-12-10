@@ -149,7 +149,7 @@ The calendar always has one cell per day. Today uses `◆`; deviation colors spi
 
 ### Session name fitting
 
-The workspace path, session name, and repository name use dark grey text. When terminal width is available, the full workspace path is preserved while the session name is shortened first to fit line 2. If the line still does not fit once the session name reaches 50 text elements, the path is shortened with `...` as needed, but neither value is shortened below 50 text elements. If those minimums cannot fit with the local-edit segment, line 2 may wrap. On line 3, the repository name remains unchanged when the full Git line fits; otherwise it is shortened with `...` to keep the line on one row. Unicode text elements are never split: CJK and emoji take two cells, and combining marks take zero. When terminal width is unavailable, `$SessionNameMaxLength` (50 text elements) caps the session name and the workspace path remains full.
+The workspace path uses light grey text; the session name and repository name use dark grey text. When terminal width is available, the full workspace path is preserved while the session name is shortened first to fit line 2. If the line still does not fit once the session name reaches 50 text elements, the path is shortened with `...` as needed, but neither value is shortened below 50 text elements. If those minimums cannot fit with the local-edit segment, line 2 may wrap. On line 3, the repository name remains unchanged when the full Git line fits; otherwise it is shortened with `...` to keep the line on one row. Unicode text elements are never split: CJK and emoji take two cells, and combining marks take zero. When terminal width is unavailable, `$SessionNameMaxLength` (50 text elements) caps the session name and the workspace path remains full.
 
 ## Settings
 
@@ -189,8 +189,9 @@ $DebugLog = $false
 | Overage bar | Green below 75%, yellow at 75% and above, red at 90% and above by default. The thresholds are configurable. |
 | Token values | Bright yellow at 10K+, yellow at 100K+, bright red at 1M+, red at 10M+. |
 | `cache w` and `r` token values | Default text color. |
-| Primary labels and values | Terminal default foreground (light grey, matching the context-window size). |
-| Workspace path, session name, and repository name | Dark grey. |
+| `Tokens:`, `Time:`, and `Credits:` labels; workspace path | Light grey. |
+| Primary values | Terminal default foreground. |
+| Session name and repository name | Dark grey. |
 | Lines changed | Added lines green, removed lines bright red. |
 | Git sync | A green circle when fully synced and clean, and a dim circle for every other state. The status text uses the default value color; only the fully synced and clean `synced` is green. |
 

@@ -133,6 +133,7 @@ $dim = "$esc[90m"                          # Bright Black (dark grey)
 $brightRed = "$esc[91m"
 $brightYellow = "$esc[93m"
 $lightGrey = $rst                          # Terminal default foreground, matching context-size text
+$labelGrey = "$esc[38;5;250m"                # Light grey for section labels and the workspace path
 
 # 256-color palette
 $unusedBarColor = "$esc[38;5;236m"         # near-black grey for unused/future cells
@@ -1243,7 +1244,7 @@ function Get-MonthlyPremiumRequestsSegment($quotaData) {
 }
 
 # Builds the combined credits segment: "session 67 | MTD 1667/7000 (24%) left 5333".
-# The optional "Credits:" prefix and numbers use the terminal default foreground; labels and separators are dim grey.
+# The optional "Credits:" prefix is light grey; numbers use the terminal default foreground.
 function Get-PremiumRequestsSegment($payload, $quotaData) {
     $sessionCredits = Get-SessionCreditsUsed $payload
     $monthUsed = if ($quotaData) { $quotaData.UsedRequests } else { $null }
@@ -1269,7 +1270,7 @@ function Get-PremiumRequestsSegment($payload, $quotaData) {
         $leftSuffix = " ${dim}left$rst $lightGrey$remaining$rst"
     }
 
-    $creditsPrefix = if ($script:ShowSectionLabels) { "${lightGrey}Credits:${rst} " } else { "" }
+    $creditsPrefix = if ($script:ShowSectionLabels) { "$($script:labelGrey)Credits:$rst " } else { "" }
     return "$creditsPrefix${dim}session${rst} $lightGrey$sessionText$rst$segmentSeparator${dim}MTD${rst} $lightGrey$monthUsedText$rst$dim/$rst$lightGrey$entitlementText$rst$pctSuffix$leftSuffix"
 }
 
@@ -1488,11 +1489,11 @@ function Build-StatusLine([object[]]$layout) {
         if ($null -ne $value -and -not [string]::IsNullOrWhiteSpace([string]$value)) {
             if ($name -in @('last_call_tokens', 'tokens') -and -not $tokensHeaderAdded) {
                 if ($script:ShowSectionLabels) {
-                    $value = "$($script:lightGrey)Tokens:$($script:rst) $value"
+                    $value = "$($script:labelGrey)Tokens:$($script:rst) $value"
                 }
                 $tokensHeaderAdded = $true
             } elseif ($name -eq 'duration' -and $script:ShowSectionLabels) {
-                $value = "$($script:lightGrey)Time:$($script:rst) $value"
+                $value = "$($script:labelGrey)Time:$($script:rst) $value"
             }
             if ($name -eq 'path') { $pathIndex = $segments.Count }
             if ($name -eq 'session_name') { $sessionNameIndex = $segments.Count }
@@ -1572,7 +1573,8 @@ function Build-StatusLine([object[]]$layout) {
 
     foreach ($index in @($pathIndex, $sessionNameIndex, $repoNameIndex)) {
         if ($index -ge 0 -and $index -lt $segments.Count) {
-            $segments[$index] = "$($script:dim)$($segments[$index])$($script:rst)"
+            $color = if ($index -eq $pathIndex) { $script:labelGrey } else { $script:dim }
+            $segments[$index] = "$color$($segments[$index])$($script:rst)"
         }
     }
 
