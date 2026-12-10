@@ -13,7 +13,7 @@ $functionNames = @(
     'Fit-SessionNameToWidth', 'Fit-RepoNameToWidth',
     'ConvertTo-NullableInt', 'Format-CompactTokens', 'Get-TokenAnsiColor',
     'Format-ColoredToken', 'Get-ContextSummary', 'Get-PremiumRequestsSegment',
-    'Get-GitDetailSegment', 'Build-StatusLine'
+    'Get-GitDetailSegment', 'Get-GitSyncSegment', 'Build-StatusLine'
 )
 foreach ($name in $functionNames) {
     $definition = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name }, $true)
@@ -24,7 +24,9 @@ foreach ($name in $functionNames) {
 $segmentSeparator = " $([char]27)[2m|$([char]27)[0m "
 $script:dim = "$([char]27)[90m"
 $script:rst = "$([char]27)[0m"
+$script:labelGrey = "$([char]27)[38;5;250m"
 $script:lightGrey = $script:rst
+$green = "$([char]27)[32m"
 $red = "$([char]27)[31m"
 $brightRed = "$([char]27)[91m"
 $yellow = "$([char]27)[33m"
@@ -115,7 +117,7 @@ $script:windowWidth = 31
 $line = Build-StatusLine @('path', 'repo_name')
 $open = "`e]8;;https://github.com/avatorl/copilot-cli-statusline`e\"
 $close = "`e]8;;`e\"
-if (-not $line.Contains("${open}$([char]27)[90mavatorl/copilot-cl...$([char]27)[0m${close}")) { throw "Missing or incorrect hyperlink: $line" }
+if (-not $line.Contains("${open}$([char]27)[38;5;250mavatorl/copilot-cl...$([char]27)[0m${close}")) { throw "Missing or incorrect hyperlink: $line" }
 $script:windowWidth = 19
 $line = Build-StatusLine @('path', 'repo_name', 'session_name')
 if ($line.Contains($open)) { throw 'Removed repository must not leave a hyperlink.' }
@@ -147,6 +149,26 @@ $gitSnapshot = [PSCustomObject]@{
 $gitDetail = Remove-StatusLineAnsiSgr (Get-GitDetailSegment $gitSnapshot)
 if ($gitDetail -cne 'main +2 staged ~3 unstaged ?4 untracked') {
     throw "Git detail labels are incorrect: $gitDetail"
+}
+$rawGitDetail = Get-GitDetailSegment $gitSnapshot
+if (-not $rawGitDetail.Contains($script:labelGrey + 'main' + $script:rst)) {
+    throw "Git branch name should be light grey: $rawGitDetail"
+}
+
+$gitSnapshot | Add-Member -NotePropertyName Upstream -NotePropertyValue 'origin/main'
+$gitSnapshot | Add-Member -NotePropertyName IsDirty -NotePropertyValue $false
+$gitSnapshot | Add-Member -NotePropertyName Ahead -NotePropertyValue 0
+$gitSnapshot | Add-Member -NotePropertyName Behind -NotePropertyValue 0
+$expectedSync = "$([char]27)[32m🟢$($script:rst)$($script:labelGrey) synced$($script:rst)"
+if ((Get-GitSyncSegment $gitSnapshot) -cne $expectedSync) {
+    throw 'A clean synced status should keep its green indicator and use light-grey text.'
+}
+$gitSnapshot.Ahead = 2
+$gitSnapshot.Behind = 1
+$gitSnapshot.IsDirty = $true
+$expectedSync = "$($script:dim)⚪$($script:rst)$($script:labelGrey) diverged 2/1 dirty$($script:rst)"
+if ((Get-GitSyncSegment $gitSnapshot) -cne $expectedSync) {
+    throw 'A diverged dirty status should use light-grey text.'
 }
 
 $summaryPayload = [PSCustomObject]@{
