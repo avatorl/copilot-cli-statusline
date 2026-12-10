@@ -151,24 +151,24 @@ if ($gitDetail -cne 'main +2 staged ~3 unstaged ?4 untracked') {
     throw "Git detail labels are incorrect: $gitDetail"
 }
 $rawGitDetail = Get-GitDetailSegment $gitSnapshot
-if (-not $rawGitDetail.Contains($script:labelGrey + 'main' + $script:rst)) {
-    throw "Git branch name should be light grey: $rawGitDetail"
+if ($rawGitDetail.Contains($script:labelGrey + 'main' + $script:rst)) {
+    throw "Git branch name should use the terminal default foreground: $rawGitDetail"
 }
 
 $gitSnapshot | Add-Member -NotePropertyName Upstream -NotePropertyValue 'origin/main'
 $gitSnapshot | Add-Member -NotePropertyName IsDirty -NotePropertyValue $false
 $gitSnapshot | Add-Member -NotePropertyName Ahead -NotePropertyValue 0
 $gitSnapshot | Add-Member -NotePropertyName Behind -NotePropertyValue 0
-$expectedSync = "$([char]27)[32m🟢$($script:rst)$($script:labelGrey) synced$($script:rst)"
+$expectedSync = "$([char]27)[32m🟢$($script:rst) synced"
 if ((Get-GitSyncSegment $gitSnapshot) -cne $expectedSync) {
-    throw 'A clean synced status should keep its green indicator and use light-grey text.'
+    throw 'A clean synced status should keep its green indicator and use the default foreground.'
 }
 $gitSnapshot.Ahead = 2
 $gitSnapshot.Behind = 1
 $gitSnapshot.IsDirty = $true
-$expectedSync = "$($script:dim)⚪$($script:rst)$($script:labelGrey) diverged 2/1 dirty$($script:rst)"
+$expectedSync = "$($script:dim)⚪$($script:rst) diverged 2/1 dirty"
 if ((Get-GitSyncSegment $gitSnapshot) -cne $expectedSync) {
-    throw 'A diverged dirty status should use light-grey text.'
+    throw 'A diverged dirty status should use the default foreground.'
 }
 
 $summaryPayload = [PSCustomObject]@{
